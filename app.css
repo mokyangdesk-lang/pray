@@ -228,3 +228,8 @@ a { color: var(--primary); }
 .tabs.seven .tab:nth-child(n+5) { grid-column: span 4; }
 @media (min-width: 720px) { .tabs.seven { grid-template-columns: repeat(7, 1fr); } .tabs.seven .tab, .tabs.seven .tab:nth-child(n+5) { grid-column: auto; } }
 .choices.three.seg { grid-template-columns: repeat(3, 1fr); }
+
+/* v2.2 · 설정 켜고 끄기 (초록), 비밀번호 표시 */
+.toggle-row input:checked + .switch { background: var(--primary); }
+.toggle-row .urgent-text { display: flex; flex-direction: column; gap: 2px; }
+.code-big.pw { font-size: 22px; letter-spacing: 0; word-break: break-all; }

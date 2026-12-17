@@ -251,6 +251,8 @@
   hashAll(GD.store.get(RKEY, []));
   GD.rpc('gd_public_config').then(function (cfg) {
     CFGD = cfg; buildForm(); syncCare();
+    // 최고관리자가 「긴급기도 칸」을 꺼 두면 숨깁니다
+    if (cfg.urgent_enabled === false) { $('#urgentPanel').hidden = true; $('#urgent').checked = false; }
     if (params.get('view') === 'my') loadMy();
   }).catch(function (e) { fail(e.message); CFGD = { parishes: [], categories: [] }; buildForm(); syncCare(); });
 })();

@@ -18,7 +18,9 @@
   function careBase(c) { var o = careOpt(c); return o ? o.base : c; }
   function scopeLabel(b) { var l = OPT.scope || []; var o = l.filter(function (x) { return x.base === b && x.active; })[0] || l.filter(function (x) { return x.base === b; })[0]; return o ? o.label : (SCOPE[b] || b); }
   function loadOptions() { return call('gd_options_all').then(function (o) { OPT = o; return o; }).catch(function () { return OPT; }); }
-  var ROLE = { admin: '관리자', pastor: '교구 목회자', team: '중보기도팀원' };
+  var ROLE = { super: '최고관리자', admin: '관리자', pastor: '교구 목회자', team: '중보기도팀원' };
+  function isAdm(r) { return r === 'admin' || r === 'super'; }      // 관리자 화면을 쓰는 역할
+  function isSuper() { return me && me.role === 'super'; }
   var STATUS = { new: '배정 대기', assigned: '배정', contacted: '연락 완료', closed: '종결' };
   var KIND = { submit: '접수', assign: '배정', prayed: '함께 기도', contacted: '연락', memo: '메모', status: '상태', transfer: '교구 변경 요청', member: '성도' };
 
@@ -26,7 +28,7 @@
 
   function dir() { return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''); }
   function memberUrl(code) { return dir() + (code ? '?p=' + code : ''); }
-  function staffUrl(role, name) { return dir() + (role === 'admin' ? 'admin.html' : 'pastor.html') + (name ? '?n=' + encodeURIComponent(name) : ''); }
+  function staffUrl(role, name) { return dir() + (isAdm(role) ? 'admin.html' : 'pastor.html') + (name ? '?n=' + encodeURIComponent(name) : ''); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 
   function call(fn, args) {
@@ -42,13 +44,13 @@
   function loginView(msg) {
     app.innerHTML = '';
     var name = el('input', { class: 'input', id: 'lgName', maxlength: '30', autocomplete: 'username', value: params.get('n') || '' });
-    var code = el('input', { class: 'input', id: 'lgCode', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '9', placeholder: '0000-0000' });
-    code.addEventListener('input', function () { var d = code.value.replace(/\D/g, '').slice(0, 8); code.value = d.length > 4 ? d.slice(0, 4) + '-' + d.slice(4) : d; });
+    name.setAttribute('maxlength', '80');
+    var code = el('input', { class: 'input', id: 'lgCode', type: 'password', autocomplete: 'current-password', maxlength: '72' });
     var err = el('div', { class: 'err', hidden: !msg, text: msg || '' });
     var btn = el('button', { class: 'btn btn-primary', type: 'submit', text: '로그인' });
     var form = el('form', { class: 'panel login fade', novalidate: true, onsubmit: function (e) {
       e.preventDefault(); err.hidden = true;
-      if (!name.value.trim() || code.value.replace(/\D/g, '').length !== 8) { err.textContent = '이름과 8자리 코드를 입력해 주세요.'; err.hidden = false; return; }
+      if (!name.value.trim() || code.value.length < 4) { err.textContent = '이름(또는 이메일)과 비밀번호를 입력해 주세요.'; err.hidden = false; return; }
       GD.busy(btn, true, ' 확인 중…');
       GD.rpc('gd_login', { p_name: name.value.trim(), p_code: code.value }).then(function (r) {
         GD.busy(btn, false);
@@ -57,10 +59,10 @@
       }).catch(function (e) { GD.busy(btn, false); err.textContent = e.message; err.hidden = false; });
     } }, [
       el('div', { class: 'hero', style: 'padding:4px 0 18px' }, [el('h1', { text: '365 기도동행' }), el('div', { class: 'sub', text: MODE === 'admin' ? '관리자' : '목회자' })]),
-      el('div', { class: 'field' }, [el('label', { class: 'lb', for: 'lgName', text: '이름' }), name]),
-      el('div', { class: 'field' }, [el('label', { class: 'lb', for: 'lgCode', text: '코드 (8자리)' }), code]),
+      el('div', { class: 'field' }, [el('label', { class: 'lb', for: 'lgName', text: '이름 또는 이메일' }), name]),
+      el('div', { class: 'field' }, [el('label', { class: 'lb', for: 'lgCode', text: '비밀번호 (받은 8자리 코드)' }), code]),
       btn, err,
-      el('p', { class: 'small muted center', style: 'margin-top:14px', text: '관리자에게 받은 이름과 코드를 입력하세요. 한 번 로그인하면 이 기기에서는 계속 로그인됩니다.' })
+      el('p', { class: 'small muted center', style: 'margin-top:14px', text: '관리자에게 받은 이름과 코드(비밀번호)를 입력하세요. 한 번 로그인하면 이 기기에서는 계속 로그인됩니다.' })
     ]);
     app.appendChild(form);
     var ib = el('button', { class: 'btn btn-line', type: 'button', style: 'max-width:400px;margin:12px auto 0;display:flex', hidden: true, text: '＋ 홈 화면에 추가' });
@@ -71,8 +73,8 @@
 
   var MINE = false;   // 관리자이면서 교구도 맡은 분이 목회자 화면을 볼 때 → 내 교구만
   function enter() {
-    MINE = MODE === 'pastor' && me && me.role === 'admin' && (me.parishes || []).length > 0;
-    if (MODE === 'admin' && me.role !== 'admin') {
+    MINE = MODE === 'pastor' && me && isAdm(me.role) && (me.parishes || []).length > 0;
+    if (MODE === 'admin' && !isAdm(me.role)) {
       app.innerHTML = '';
       app.appendChild(el('div', { class: 'panel login center' }, [
         el('p', { style: 'margin-bottom:12px', text: me.name + ' 님은 관리자 권한이 없습니다.' }),
@@ -100,7 +102,7 @@
     GD.Install.init(ib);
     var who = me.name + (me.title ? ' ' + me.title + '님' : ' 님');
     var pnames = (me.parishes || []).map(function (p) { return p.name; }).join(' · ');
-    var where = me.role === 'team' ? '중보기도팀' : me.role !== 'admin' ? pnames : MINE ? pnames + ' 담당' : '전체 교구' + (pnames ? ' (담당 ' + pnames + ')' : '');
+    var where = me.role === 'team' ? '중보기도팀' : !isAdm(me.role) ? pnames : MINE ? pnames + ' 담당' : '전체 교구' + (pnames ? ' (담당 ' + pnames + ')' : '');
     app.appendChild(el('div', { class: 'hero', style: 'padding:4px 0 16px;text-align:left' }, [
       el('div', { style: 'font-size:20px;font-weight:800', text: who }), el('div', { class: 'muted small', text: (me.church || '') + ' · ' + where })]));
     var tabs = el('div', { class: 'tabs' + (MODE === 'admin' ? ' seven' : ''), role: 'tablist', id: 'tabs' });
@@ -115,11 +117,36 @@
   function menu() {
     var body = el('div', {}, [
       el('dl', { class: 'kv' }, [el('dt', { text: '이름' }), el('dd', { text: me.name + ' ' + (me.title || '') }), el('dt', { text: '역할' }), el('dd', { text: ROLE[me.role] }),
-        el('dt', { text: '담당' }), el('dd', { text: me.role === 'admin' ? '전체' + ((me.parishes || []).length ? ' · 담당 ' + me.parishes.map(function (p) { return p.name; }).join(', ') : '') : (me.parishes || []).map(function (p) { return p.name; }).join(', ') || '-' })]),
-      me.role === 'admin' ? el('a', { class: 'btn btn-line', style: 'margin-bottom:8px', href: MODE === 'admin' ? 'pastor.html' : 'admin.html', text: MODE === 'admin' ? '목회자 화면 보기' : '관리자 화면으로 가기' }) : null,
-      el('a', { class: 'btn btn-line', href: memberUrl(''), target: '_blank', rel: 'noopener', text: '성도 화면 열기' })
+        el('dt', { text: '담당' }), el('dd', { text: isAdm(me.role) ? '전체' + ((me.parishes || []).length ? ' · 담당 ' + me.parishes.map(function (p) { return p.name; }).join(', ') : '') : (me.parishes || []).map(function (p) { return p.name; }).join(', ') || '-' })]),
+      isAdm(me.role) ? el('a', { class: 'btn btn-line', style: 'margin-bottom:8px', href: MODE === 'admin' ? 'pastor.html' : 'admin.html', text: MODE === 'admin' ? '목회자 화면 보기' : '관리자 화면으로 가기' }) : null,
+      el('a', { class: 'btn btn-line', style: 'margin-bottom:8px', href: memberUrl(''), target: '_blank', rel: 'noopener', text: '성도 화면 열기' }),
+      el('button', { class: 'btn btn-line', type: 'button', text: '비밀번호 바꾸기', onclick: pwForm })
     ]);
     GD.modal('메뉴', body, [el('button', { class: 'btn btn-danger', type: 'button', text: '로그아웃', onclick: function () { logout(); } })]);
+  }
+  function pwForm() {
+    $$('.overlay').forEach(function (o) { o.close(); });
+    var cur = el('input', { class: 'input', type: 'password', autocomplete: 'current-password', maxlength: '72' });
+    var nw = el('input', { class: 'input', type: 'password', autocomplete: 'new-password', maxlength: '72' });
+    var nw2 = el('input', { class: 'input', type: 'password', autocomplete: 'new-password', maxlength: '72' });
+    var save = el('button', { type: 'button', class: 'btn btn-primary', text: '바꾸기' });
+    var m = GD.modal('비밀번호 바꾸기', el('div', {}, [
+      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '지금 비밀번호 (또는 받은 코드)' }), cur]),
+      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '새 비밀번호 (8자 이상)' }), nw]),
+      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '새 비밀번호 한 번 더' }), nw2]),
+      el('p', { class: 'small muted', text: '숫자만 이어진 비밀번호(12345678 등)는 쉽게 맞혀집니다. 글자와 숫자를 섞어 주세요. 바꾸면 다른 기기의 로그인은 풀립니다.' })]), [save]);
+    save.addEventListener('click', function () {
+      if (nw.value.length < 8) return GD.toast('새 비밀번호는 8자 이상으로 해 주세요');
+      if (nw.value !== nw2.value) return GD.toast('새 비밀번호가 서로 다릅니다');
+      if (/^(\d)\1+$|^0?123456789?0?$|^12345678$/.test(nw.value)) return GD.toast('너무 쉬운 비밀번호입니다');
+      GD.busy(save, true);
+      call('gd_change_password', { p_old: cur.value, p_new: nw.value }).then(function (r) {
+        GD.busy(save, false);
+        if (r.error) return GD.toast(r.error);
+        m.close(); GD.toast('비밀번호를 바꿨습니다');
+      }).catch(function (e) { GD.busy(save, false); GD.toast(e.message); });
+    });
+    cur.focus();
   }
   function setTab(v) { $$('#tabs .tab').forEach(function (t) { t.setAttribute('aria-selected', t.dataset.v === v ? 'true' : 'false'); }); }
   function refreshCounts() {
@@ -346,19 +373,22 @@
     loading();
     call('gd_staff_list').then(function (rows) {
       var p = pane(); p.innerHTML = '';
-      p.appendChild(el('div', { class: 'grid-2', style: 'margin-bottom:12px' }, [
-        el('button', { type: 'button', class: 'btn btn-primary', text: '＋ 사역자 추가', onclick: function () { staffForm(null); } }),
-        el('button', { type: 'button', class: 'btn btn-line', text: '목회자 로그인 주소 복사', onclick: function () { GD.copy(staffUrl('pastor')); } })]));
+      p.appendChild(el('div', { class: isSuper() ? 'grid-3' : 'grid-2', style: 'margin-bottom:12px' }, [
+        el('button', { type: 'button', class: 'btn btn-primary', text: isSuper() ? '＋ 사역자' : '＋ 사역자 추가', onclick: function () { staffForm(null); } }),
+        isSuper() ? el('button', { type: 'button', class: 'btn btn-primary', text: '＋ 관리자', onclick: adminForm }) : null,
+        el('button', { type: 'button', class: 'btn btn-line', text: isSuper() ? '주소 복사' : '목회자 주소 복사', onclick: function () { GD.copy(staffUrl('pastor')); } })]));
+      if (!isSuper()) p.appendChild(el('p', { class: 'small muted', style: 'margin:-4px 0 12px', text: '관리자 계정은 최고관리자만 추가하거나 고칠 수 있습니다.' }));
       var list = el('div', { class: 'list cols' });
       rows.forEach(function (s) {
+        var locked = isAdm(s.role) && !isSuper();     // 일반 관리자는 관리자 계정을 고칠 수 없음
         var pn = (me.all_parishes || []).filter(function (x) { return (s.parish_ids || []).indexOf(x.id) >= 0; }).map(function (x) { return x.name; }).join(', ');
         list.appendChild(el('div', { class: 'item' + (s.active ? '' : ' closed-row') }, [
           el('div', { class: 'item-head' }, [el('span', { class: 'item-name', text: s.name + (s.title ? ' ' + s.title : '') + (s.me ? ' (나)' : '') }), el('span', { class: 'item-meta', text: s.last_login ? '최근 ' + GD.ago(s.last_login) : '로그인 전' })]),
-          el('div', { class: 'tags' }, [el('span', { class: 'tag ' + (s.role === 'admin' ? 'gold' : 'green'), text: ROLE[s.role] }), pn ? el('span', { class: 'tag', text: pn }) : null, s.active ? null : el('span', { class: 'tag red', text: '사용 중지' })]),
+          el('div', { class: 'tags' }, [el('span', { class: 'tag ' + (isAdm(s.role) ? 'gold' : 'green'), text: ROLE[s.role] }), pn ? el('span', { class: 'tag', text: pn }) : null, s.active ? null : el('span', { class: 'tag red', text: '사용 중지' })]),
           el('div', { class: 'small muted', style: 'margin-bottom:10px', text: [s.phone, s.email].filter(Boolean).join(' · ') || '연락처 없음' }),
           el('div', { class: 'grid-2' }, [
-            el('button', { type: 'button', class: 'btn btn-line btn-sm', text: '수정', onclick: function () { staffForm(s); } }),
-            el('button', { type: 'button', class: 'btn btn-line btn-sm', text: '코드 재발급', disabled: !s.active, onclick: function () { resetCode(s); } })])]));
+            el('button', { type: 'button', class: 'btn btn-line btn-sm', text: '수정', disabled: locked, onclick: function () { staffForm(s); } }),
+            el('button', { type: 'button', class: 'btn btn-line btn-sm', text: '코드 재발급', disabled: locked || !s.active || s.me, onclick: function () { resetCode(s); } })])]));
       });
       p.appendChild(list);
     }).catch(failPane);
@@ -370,10 +400,11 @@
       phone: el('input', { class: 'input', type: 'tel', maxlength: '20', value: s.phone || '', placeholder: '010-0000-0000' }), email: el('input', { class: 'input', type: 'email', maxlength: '80', value: s.email || '', placeholder: '알림 메일 (선택)' })
     };
     var role = s.role, pids = (s.parish_ids || []).slice(), active = s.active !== false;
-    var roleBox = el('div', { class: 'choices three' });
-    [['pastor', '교구 목회자'], ['admin', '관리자'], ['team', '중보기도팀원']].forEach(function (r) {
+    var roleOpts = isSuper() ? [['pastor', '교구 목회자'], ['team', '중보기도팀원'], ['admin', '관리자'], ['super', '최고관리자']] : [['pastor', '교구 목회자'], ['team', '중보기도팀원']];
+    var roleBox = el('div', { class: 'choices' });
+    roleOpts.forEach(function (r) {
       roleBox.appendChild(el('button', { type: 'button', class: 'choice', 'data-v': r[0], 'aria-pressed': role === r[0] ? 'true' : 'false', text: r[1], onclick: function () {
-        role = r[0]; $$('.choice', roleBox).forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.v === role ? 'true' : 'false'); }); parField.hidden = role === 'team'; parLb.textContent = role === 'admin' ? PAR_ADMIN : PAR_PASTOR;
+        role = r[0]; $$('.choice', roleBox).forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.v === role ? 'true' : 'false'); }); parField.hidden = role === 'team'; parLb.textContent = isAdm(role) ? PAR_ADMIN : PAR_PASTOR; pwField.hidden = isNew || !isAdm(role) || !!s.me;
       } }));
     });
     var parBox = el('div', { class: 'choices three' });
@@ -383,12 +414,14 @@
       } }));
     });
     var PAR_PASTOR = '담당 교구 (여러 개 가능)', PAR_ADMIN = '담당 교구 (교구도 함께 맡으면 선택)';
-    var parLb = el('label', { class: 'lb', text: role === 'admin' ? PAR_ADMIN : PAR_PASTOR });
+    var parLb = el('label', { class: 'lb', text: isAdm(role) ? PAR_ADMIN : PAR_PASTOR });
+    var pw = el('input', { class: 'input', type: 'text', maxlength: '72', autocomplete: 'off', placeholder: '바꿀 때만 입력 (8자 이상)' });
+    var pwField = el('div', { class: 'field', hidden: isNew || !isAdm(role) || s.me }, [el('label', { class: 'lb', text: '새 비밀번호 (선택)' }), pw]);
     var parField = el('div', { class: 'field', hidden: role === 'team' }, [parLb, parBox]);
     var act = el('label', { class: 'check', style: 'margin:0' }, [el('input', { type: 'checkbox', checked: active, onchange: function () { active = this.checked; } }), '사용 중 (끄면 바로 로그아웃되고 로그인할 수 없습니다)']);
     var body = el('div', {}, [
       el('div', { class: 'grid-2' }, [el('div', { class: 'field' }, [el('label', { class: 'lb', text: '이름' }), f.name]), el('div', { class: 'field' }, [el('label', { class: 'lb', text: '직분' }), f.title])]),
-      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '역할' }), roleBox]), parField,
+      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '역할' }), roleBox]), parField, pwField,
       el('div', { class: 'grid-2' }, [el('div', { class: 'field' }, [el('label', { class: 'lb', text: '휴대폰' }), f.phone]), el('div', { class: 'field' }, [el('label', { class: 'lb', text: '이메일' }), f.email])]),
       isNew ? el('p', { class: 'small muted', text: '저장하면 8자리 코드가 만들어지고, 문자로 바로 보낼 수 있습니다.' }) : act
     ]);
@@ -396,28 +429,59 @@
     var m = GD.modal(isNew ? '사역자 추가' : '사역자 수정', body, [save]);
     save.addEventListener('click', function () {
       GD.busy(save, true);
-      call('gd_staff_save', { p: { id: s.id || '', name: f.name.value, title: f.title.value, role: role, parish_ids: role === 'team' ? [] : pids, phone: f.phone.value, email: f.email.value, active: active } })
+      call('gd_staff_save', { p: { id: s.id || '', name: f.name.value, title: f.title.value, role: role, parish_ids: role === 'team' ? [] : pids, phone: f.phone.value, email: f.email.value, active: active, password: pwField.hidden ? '' : pw.value } })
         .then(function (r) { m.close(); staffView(); if (r.code) codeModal({ name: f.name.value.trim(), title: f.title.value.trim(), role: role, phone: f.phone.value, email: f.email.value, parish_ids: pids }, r.code); else GD.toast('저장했습니다'); })
         .catch(function (e) { GD.busy(save, false); GD.toast(e.message); });
     });
+  }
+  // 최고관리자: 관리자 추가 (이름과 비밀번호만)
+  function adminForm() {
+    var nm = el('input', { class: 'input', maxlength: '30', autocomplete: 'off' });
+    var pw = el('input', { class: 'input', type: 'text', maxlength: '72', autocomplete: 'off', placeholder: '8자 이상' });
+    var role = 'admin';
+    var roleBox = el('div', { class: 'choices' });
+    [['admin', '관리자'], ['super', '최고관리자']].forEach(function (r) {
+      roleBox.appendChild(el('button', { type: 'button', class: 'choice', 'data-v': r[0], 'aria-pressed': r[0] === role ? 'true' : 'false', text: r[1], onclick: function () {
+        role = r[0]; $$('.choice', roleBox).forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.v === role ? 'true' : 'false'); }); hint.textContent = HINT[role];
+      } }));
+    });
+    var HINT = { admin: '관리자: 모든 교구의 기도제목을 보고 배정하며, 교구 목회자와 중보기도팀원을 추가할 수 있습니다.',
+                 super: '최고관리자: 관리자가 하는 일에 더해 관리자 추가와 설정(긴급기도 칸 등)을 바꿀 수 있습니다.' };
+    var hint = el('p', { class: 'small muted', style: 'margin:-6px 0 12px', text: HINT[role] });
+    var save = el('button', { type: 'button', class: 'btn btn-primary', text: '추가하기' });
+    var m = GD.modal('관리자 추가', el('div', {}, [
+      el('div', { class: 'grid-2' }, [el('div', { class: 'field' }, [el('label', { class: 'lb', text: '이름' }), nm]), el('div', { class: 'field' }, [el('label', { class: 'lb', text: '비밀번호' }), pw])]),
+      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '권한' }), roleBox]), hint,
+      el('p', { class: 'small muted', text: '이 이름과 비밀번호로 관리자 화면에 로그인합니다. 직분·연락처·담당 교구는 나중에 「수정」에서 넣을 수 있습니다.' })]), [save]);
+    save.addEventListener('click', function () {
+      if (!nm.value.trim()) return GD.toast('이름을 입력해 주세요');
+      if (pw.value.length < 8) return GD.toast('비밀번호는 8자 이상으로 해 주세요');
+      GD.busy(save, true);
+      call('gd_staff_save', { p: { name: nm.value.trim(), role: role, password: pw.value } }).then(function () {
+        m.close(); staffView(); codeModal({ name: nm.value.trim(), role: role, parish_ids: [] }, pw.value, true);
+      }).catch(function (e) { GD.busy(save, false); GD.toast(e.message); });
+    });
+    nm.focus();
   }
   function resetCode(s) {
     var mm = GD.modal('코드를 새로 만들까요?', el('p', { text: s.name + ' 님의 기존 코드는 바로 쓸 수 없게 되고, 로그인된 기기도 모두 로그아웃됩니다.' }), [
       el('button', { type: 'button', class: 'btn btn-line', text: '취소', onclick: function () { mm.close(); } }),
       el('button', { type: 'button', class: 'btn btn-primary', text: '새 코드 만들기', onclick: function () { call('gd_staff_reset', { p_id: s.id }).then(function (r) { mm.close(); codeModal(s, r.code); }).catch(function (e) { GD.toast(e.message); }); } })]);
   }
-  function codeModal(s, code) {
-    var fmt = code.slice(0, 4) + '-' + code.slice(4);
+  function codeModal(s, code, isPw) {
+    var fmt = isPw ? code : code.slice(0, 4) + '-' + code.slice(4);
+    var word = isPw ? '비밀번호' : '코드';
     var pn = (me.all_parishes || []).filter(function (x) { return (s.parish_ids || []).indexOf(x.id) >= 0; }).map(function (x) { return x.name; }).join(', ');
-    var what = s.role === 'admin' ? (pn ? '관리자·' + pn + ' 목회자 페이지' : '관리자 페이지') : s.role === 'team' ? '중보기도팀 페이지' : (pn ? pn + ' ' : '') + '기도제목 페이지';
-    var msg = '[365 기도동행] ' + s.name + (s.title ? ' ' + s.title : '') + '님, ' + what + ' 안내입니다.\n\n주소: ' + staffUrl(s.role) + (s.role === 'admin' && pn ? '\n목회자 화면(' + pn + '): ' + staffUrl('pastor') : '') + '\n이름: ' + s.name + '\n코드: ' + fmt +
-      '\n\n처음 한 번만 입력하면 계속 로그인됩니다. 홈 화면에 추가해 두시면 앱처럼 쓰실 수 있습니다. 코드는 다른 분과 나누지 마세요.';
+    var what = isAdm(s.role) ? (pn ? '관리자·' + pn + ' 목회자 페이지' : '관리자 페이지') : s.role === 'team' ? '중보기도팀 페이지' : (pn ? pn + ' ' : '') + '기도제목 페이지';
+    var msg = '[365 기도동행] ' + s.name + (s.title ? ' ' + s.title : '') + '님, ' + what + ' 안내입니다.\n\n주소: ' + staffUrl(s.role) + (isAdm(s.role) && pn ? '\n목회자 화면(' + pn + '): ' + staffUrl('pastor') : '') + '\n이름: ' + s.name + '\n' + word + ': ' + fmt +
+      '\n\n처음 한 번만 입력하면 계속 로그인됩니다. 홈 화면에 추가해 두시면 앱처럼 쓰실 수 있습니다. ' + word + '는 다른 분과 나누지 마세요.' +
+      (isAdm(s.role) ? ' 로그인한 뒤 메뉴(⋯)에서 비밀번호를 바꿔 주세요.' : '');
     var body = el('div', {}, [
-      el('p', { class: 'muted small', text: '이 코드는 지금 한 번만 보입니다. 문자나 메일로 바로 보내 주세요.' }),
-      el('div', { class: 'code-big', text: fmt }),
+      el('p', { class: 'muted small', text: '이 ' + word + '는 지금 한 번만 보입니다. 문자나 메일로 바로 보내 주세요.' }),
+      el('div', { class: 'code-big' + (isPw ? ' pw' : ''), text: fmt }),
       el('div', { class: 'consent', style: 'white-space:pre-wrap', text: msg })
     ]);
-    GD.modal(s.name + ' 님 코드', body, [
+    GD.modal(s.name + ' 님 ' + word, body, [
       el('a', { class: 'btn btn-primary', href: GD.smsLink(s.phone || '', msg), text: '문자 보내기' }),
       el('a', { class: 'btn btn-line', href: 'mailto:' + encodeURIComponent(s.email || '') + '?subject=' + encodeURIComponent('[365 기도동행] ' + what + ' 안내') + '&body=' + encodeURIComponent(msg), text: '메일 보내기' }),
       el('button', { type: 'button', class: 'btn btn-line', text: '복사', onclick: function () { GD.copy(msg); } })]);
@@ -635,8 +699,25 @@
   /* ───────── 관리자: 설정 ───────── */
   function settingsView() {
     loading();
+    if (!isSuper()) { var p0 = pane(); p0.innerHTML = '';
+      p0.appendChild(el('div', { class: 'note ok' }, [el('div', { html: '<b>설정은 최고관리자만 바꿀 수 있습니다.</b>교회 이름, 동의 문구, 긴급기도 칸 같은 설정을 바꾸려면 최고관리자에게 말씀해 주세요.' })]));
+      p0.appendChild(backupPanel()); return; }
     call('gd_settings_get').then(function (s) {
       var p = pane(); p.innerHTML = '';
+      // 긴급기도 칸 켜고 끄기 (바로 저장)
+      var on = s.urgent_enabled !== '0';
+      var sw = el('input', { type: 'checkbox', checked: on });
+      var st = el('div', { class: 'small muted', text: '' });
+      var paint = function () { st.textContent = sw.checked ? '지금 성도 화면에 보입니다.' : '지금 성도 화면에서 숨겨져 있습니다.'; };
+      sw.addEventListener('change', function () {
+        sw.disabled = true;
+        call('gd_settings_save', { p: { urgent_enabled: sw.checked ? '1' : '0' } }).then(function () { sw.disabled = false; paint(); GD.toast(sw.checked ? '긴급기도 칸을 켰습니다' : '긴급기도 칸을 숨겼습니다'); })
+          .catch(function (e) { sw.disabled = false; sw.checked = !sw.checked; paint(); GD.toast(e.message); });
+      });
+      paint();
+      p.appendChild(el('div', { class: 'panel' }, [el('h2', { text: '성도 화면' }),
+        el('label', { class: 'urgent toggle-row' }, [sw, el('span', { class: 'switch' }), el('span', { class: 'urgent-text' }, [el('b', { text: '「지금 급한 기도」 칸 보이기' }), st])]),
+        el('p', { class: 'hint', style: 'margin-top:10px', text: '끄면 성도 화면에서 긴급 요청 칸이 사라지고, 들어오는 기도제목은 모두 일반 순서로 처리됩니다. 이미 들어온 긴급 요청은 그대로 남습니다.' })]));
       var F = [
         ['church', '교회 이름', 'input'], ['title', '앱 제목', 'input'], ['subtitle', '제목 아래 문구', 'input'],
         ['consent', '개인정보 수집·이용 동의 문구', 'textarea'], ['consent_sensitive', '민감정보 처리 동의 문구', 'textarea'],
@@ -647,8 +728,9 @@
       var inputs = {};
       var panel = el('div', { class: 'panel' });
       F.forEach(function (f) {
-        var i = f[2] === 'textarea' ? el('textarea', { class: 'textarea', style: 'min-height:100px' }) : el('input', { class: 'input' });
+        var i = f[2] === 'textarea' ? el('textarea', { class: 'textarea' }) : el('input', { class: 'input' });
         i.value = s[f[0]] || ''; inputs[f[0]] = i;
+        if (f[2] === 'textarea') { var fit = function () { i.style.height = 'auto'; i.style.height = (i.scrollHeight + 2) + 'px'; }; i.addEventListener('input', fit); setTimeout(fit, 0); }
         panel.appendChild(el('div', { class: 'field' }, [el('label', { class: 'lb', text: f[1] }), i]));
       });
       var lvl = el('select', { class: 'select' }, [el('option', { value: 'all', text: '새 기도제목마다' }), el('option', { value: 'high', text: '긴급·높음만' })]);
@@ -662,8 +744,12 @@
         call('gd_settings_save', { p: o }).then(function () { GD.busy(save, false); GD.toast('저장했습니다'); }).catch(function (e) { GD.busy(save, false); GD.toast(e.message); });
       });
       panel.appendChild(save);
+      p.appendChild(el('div', { class: 'section-title', text: '앱 문구 · 알림' }));
       p.appendChild(panel);
-
+      p.appendChild(backupPanel());
+    }).catch(failPane);
+  }
+  function backupPanel() {
       var d1 = el('input', { class: 'input', type: 'date' }), d2 = el('input', { class: 'input', type: 'date', value: today() });
       var dd = new Date(); dd.setDate(dd.getDate() - 30); d1.value = dd.toISOString().slice(0, 10);
       var exp = el('button', { type: 'button', class: 'btn btn-line', text: '엑셀(CSV) 내려받기' });
@@ -672,9 +758,8 @@
         call('gd_export', { p_from: d1.value, p_to: d2.value }).then(function (rows) { GD.busy(exp, false); downloadCsv(rows, '기도동행_' + d1.value + '_' + d2.value + '.csv'); })
           .catch(function (e) { GD.busy(exp, false); GD.toast(e.message); });
       });
-      p.appendChild(el('div', { class: 'panel' }, [el('h2', { text: '백업 · 내려받기' }), el('p', { class: 'hint', text: '정기적으로 내려받아 교회 드라이브에 보관하세요. 파일에는 개인정보가 들어 있으니 공유에 주의해 주세요.' }),
-        el('div', { class: 'grid-2', style: 'margin-bottom:8px' }, [d1, d2]), exp]));
-    }).catch(failPane);
+      return el('div', { class: 'panel' }, [el('h2', { text: '백업 · 내려받기' }), el('p', { class: 'hint', text: '정기적으로 내려받아 교회 드라이브에 보관하세요. 파일에는 개인정보가 들어 있으니 공유에 주의해 주세요.' }),
+        el('div', { class: 'grid-2', style: 'margin-bottom:8px' }, [d1, d2]), exp]);
   }
   function downloadCsv(rows, name) {
     if (!rows.length) return GD.toast('해당 기간에 기도제목이 없습니다');
