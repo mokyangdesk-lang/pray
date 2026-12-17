@@ -1,0 +1,44 @@
+# 365 기도동행 · Supabase 깨어 있게 하기
+# Supabase 무료 플랜은 7일 동안 요청이 없으면 멈춥니다.
+# GitHub가 3일마다 성도 화면 설정을 한 번 읽어 와서 멈추지 않게 합니다. (기도제목은 읽지 않습니다)
+# 매달 1일에는 keepalive.txt 날짜를 고쳐 저장소에 기록을 남깁니다.
+# (GitHub는 60일 동안 저장소에 변화가 없으면 예약 실행을 멈추기 때문입니다)
+name: Supabase 깨어 있게 하기
+
+on:
+  schedule:
+    - cron: '17 21 */3 * *'     # 3일마다 한국 시간 새벽 6시 17분
+  workflow_dispatch: {}          # Actions 화면에서 「Run workflow」로 바로 실행
+
+permissions:
+  contents: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Supabase에 요청 보내기
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o out.txt -w "%{http_code}" -X POST \
+              "https://ktmozwwchhdkpilauqlt.supabase.co/rest/v1/rpc/gd_public_config" \
+              -H "apikey: sb_publishable_e02k3SxujRIBU30DpTOlkA_AWp4nRAp" \
+              -H "Content-Type: application/json" -d '{}')
+            echo "응답 코드: $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          echo "Supabase가 응답하지 않습니다. Supabase 대시보드에서 프로젝트가 멈췄는지 확인해 주세요."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - name: 한 달에 한 번 기록 남기기
+        run: |
+          if [ "$(TZ=Asia/Seoul date +%d)" -le "03" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TZ=Asia/Seoul date +"마지막 확인: %Y-%m-%d %H:%M (한국 시간)" > keepalive.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add keepalive.txt
+            git diff --cached --quiet || (git commit -m "Supabase 깨어 있음 확인" && git push)
+          fi
