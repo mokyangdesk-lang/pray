@@ -718,6 +718,7 @@
       p.appendChild(el('div', { class: 'panel' }, [el('h2', { text: '성도 화면' }),
         el('label', { class: 'urgent toggle-row' }, [sw, el('span', { class: 'switch' }), el('span', { class: 'urgent-text' }, [el('b', { text: '「지금 급한 기도」 칸 보이기' }), st])]),
         el('p', { class: 'hint', style: 'margin-top:10px', text: '끄면 성도 화면에서 긴급 요청 칸이 사라지고, 들어오는 기도제목은 모두 일반 순서로 처리됩니다. 이미 들어온 긴급 요청은 그대로 남습니다.' })]));
+      p.appendChild(tvPanel());
       var F = [
         ['church', '교회 이름', 'input'], ['title', '앱 제목', 'input'], ['subtitle', '제목 아래 문구', 'input'],
         ['consent', '개인정보 수집·이용 동의 문구', 'textarea'], ['consent_sensitive', '민감정보 처리 동의 문구', 'textarea'],
@@ -748,6 +749,52 @@
       p.appendChild(panel);
       p.appendChild(backupPanel());
     }).catch(failPane);
+  }
+  // TV 현황판: 로그인 없는 보기 전용 링크 (최고관리자만). 링크 주소는 만든 그때만 보입니다(서버에는 해시만 저장).
+  function tvPanel() {
+    var box = el('div', { class: 'panel' }, [el('h2', { text: 'TV 현황판' }),
+      el('p', { class: 'hint', text: '사무실 TV, 담임목사님 휴대폰 등에서 링크만 열면 전체 현황(교구별 · 분야별 · 돌봄 점검 · 월별 추이)이 20초마다 넘어가며 보입니다. 보기만 할 수 있고, 기도 내용과 전화번호는 보이지 않습니다.' })]);
+    var st = el('p', { class: 'small muted', text: '확인 중…' });
+    var linkBox = el('div', { hidden: true });
+    var names = el('input', { type: 'checkbox' });
+    var mk = el('button', { type: 'button', class: 'btn btn-primary', text: '링크 만들기' });
+    var off = el('button', { type: 'button', class: 'btn btn-line', text: '링크 끄기' });
+    function status() {
+      call('gd_tv_key_status').then(function (s) {
+        st.textContent = s.on ? '링크가 켜져 있습니다 (만든 때: ' + s.at + '). 주소를 다시 보려면 새로 만들어야 하고, 그러면 이전 링크는 끊깁니다.' : '아직 켜진 링크가 없습니다.';
+        mk.textContent = s.on ? '새로 만들기' : '링크 만들기'; off.disabled = !s.on; names.checked = !!s.show_names;
+      }).catch(function (e) { st.textContent = e.message; });
+    }
+    function show(url) {
+      linkBox.innerHTML = ''; linkBox.hidden = false;
+      linkBox.appendChild(el('div', { class: 'note ok' }, [el('div', { html: '<b>새 TV 링크입니다.</b>이 주소는 지금만 보입니다. 복사해서 TV 브라우저나 담임목사님께 보내 주세요.' })]));
+      linkBox.appendChild(el('div', { class: 'consent', style: 'word-break:break-all;user-select:all', text: url }));
+      linkBox.appendChild(el('div', { class: 'grid-3', style: 'margin:8px 0 12px' }, [
+        el('button', { type: 'button', class: 'btn btn-primary', text: '주소 복사', onclick: function () { GD.copy(url); } }),
+        el('a', { class: 'btn btn-line', href: GD.smsLink('', '[365 기도동행] 중보기도 현황판 주소입니다.\n' + url + '\n보기 전용이며, 다른 분과 나누지 말아 주세요.'), text: '문자 보내기' }),
+        el('a', { class: 'btn btn-line', href: url, target: '_blank', rel: 'noopener', text: '열어 보기' })]));
+    }
+    mk.addEventListener('click', function () {
+      if (!off.disabled && !confirmNew) { confirmNew = true; mk.textContent = '한 번 더 누르면 이전 링크가 끊깁니다'; return; }
+      confirmNew = false; GD.busy(mk, true);
+      call('gd_tv_key_new').then(function (r) { GD.busy(mk, false); show(dir() + 'tv.html#k=' + r.key); status(); GD.toast('TV 링크를 만들었습니다'); })
+        .catch(function (e) { GD.busy(mk, false); GD.toast(e.message); });
+    });
+    var confirmNew = false;
+    off.addEventListener('click', function () {
+      GD.busy(off, true);
+      call('gd_tv_key_off').then(function () { GD.busy(off, false); linkBox.hidden = true; status(); GD.toast('TV 링크를 껐습니다'); })
+        .catch(function (e) { GD.busy(off, false); GD.toast(e.message); });
+    });
+    names.addEventListener('change', function () {
+      call('gd_tv_names', { p_show: names.checked }).then(function () { GD.toast(names.checked ? 'TV에 이름을 그대로 보입니다' : 'TV에 이름을 가려서 보입니다'); })
+        .catch(function (e) { names.checked = !names.checked; GD.toast(e.message); });
+    });
+    box.appendChild(st); box.appendChild(linkBox);
+    box.appendChild(el('div', { class: 'grid-2', style: 'margin-bottom:12px' }, [mk, off]));
+    box.appendChild(el('label', { class: 'check', style: 'margin:0' }, [names, 'TV에 성도 이름 그대로 보이기 (끄면 "김○○"처럼 가려짐 · 「이름 없이」로 보낸 기도제목은 늘 가려짐)']));
+    status();
+    return box;
   }
   function backupPanel() {
       var d1 = el('input', { class: 'input', type: 'date' }), d2 = el('input', { class: 'input', type: 'date', value: today() });

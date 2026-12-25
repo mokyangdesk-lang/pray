@@ -1,0 +1,78 @@
+/* 365 기도동행 · TV 현황판 — 가로 TV 한 화면(16:9). 글자·간격은 화면 크기(--u)에 맞춰 커지고, 모든 칸은 같은 간격(--g)·같은 둥글기(--rr). */
+body.tv-body-page { padding: 0; min-height: 100vh; overflow: hidden; background: var(--paper); }
+.tv { --u: min(1vw, 1.78vh); --fs-xs: calc(1.15 * var(--u)); --fs-sm: calc(1.32 * var(--u)); --fs-md: calc(1.55 * var(--u)); --fs-lg: calc(1.9 * var(--u));
+  --fs-xl: calc(2.4 * var(--u)); --fs-2xl: calc(3.4 * var(--u)); --g: calc(1.1 * var(--u)); --rr: calc(1.1 * var(--u));
+  display: grid; grid-template-rows: auto 1fr auto; height: 100vh; font-size: var(--fs-md); color: var(--ink); cursor: none; }
+.tv-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: calc(2 * var(--u)); padding: calc(1 * var(--u)) calc(2.4 * var(--u)); background: var(--primary); color: #fff; }
+.tv-brand b { display: block; font-family: var(--serif); font-size: var(--fs-lg); line-height: 1.2; }
+.tv-brand small { display: block; font-size: var(--fs-sm); opacity: .85; }
+.tv-tabs { display: flex; gap: calc(.4 * var(--u)); padding: calc(.35 * var(--u)); border-radius: 99px; background: rgba(0,0,0,.18); }
+.tv-tabs button { min-height: calc(2.8 * var(--u)); padding: 0 calc(1.5 * var(--u)); border-radius: 99px; border: 0; background: transparent; color: inherit; font-size: var(--fs-sm); opacity: .85; cursor: pointer; }
+.tv-tabs button.on { background: #fff; color: var(--primary); opacity: 1; font-weight: 700; }
+.tv-clock { justify-self: end; text-align: right; line-height: 1.15; }
+.tv-clock b { display: block; font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; }
+.tv-clock span { font-size: var(--fs-sm); opacity: .85; }
+.tv-main { display: flex; flex-direction: column; padding: calc(1.4 * var(--u)) calc(2.4 * var(--u)) calc(1 * var(--u)); min-height: 0; }
+.tv-head h1 { font-family: var(--serif); font-size: var(--fs-2xl); line-height: 1.15; }
+.tv-head p { margin-top: calc(.2 * var(--u)); color: var(--muted); font-size: var(--fs-sm); }
+.tv-progress { height: calc(.3 * var(--u)); margin: calc(.9 * var(--u)) 0 var(--g); border-radius: 99px; background: var(--line); overflow: hidden; }
+.tv-progress span { display: block; height: 100%; width: 0; background: var(--primary); animation: tvfill linear forwards; }
+@keyframes tvfill { to { width: 100%; } }
+.tv-pane { flex: 1; display: flex; flex-direction: column; gap: var(--g); min-height: 0; }
+.tv-row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--g); }
+.tv-row2 { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--g); min-height: 0; }
+.tv-panel, .tv-stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--rr); }
+.tv-panel { padding: calc(1.1 * var(--u)) calc(1.4 * var(--u)); min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.tv-panel h3 { font-size: var(--fs-md); color: var(--muted); margin-bottom: calc(.9 * var(--u)); font-weight: 700; }
+.tv-stat { display: flex; flex-direction: column; justify-content: center; gap: calc(.15 * var(--u)); padding: calc(1 * var(--u)) calc(1.4 * var(--u)); border-left: calc(.35 * var(--u)) solid var(--primary); }
+.tv-stat.warn { border-left-color: var(--gold); } .tv-stat.bad { border-left-color: var(--danger); }
+.tv-stat-label { color: var(--muted); font-weight: 600; font-size: var(--fs-sm); }
+.tv-stat-num { font-size: var(--fs-2xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tv-stat.bad .tv-stat-num { color: var(--danger); }
+.tv-stat-num small { font-size: var(--fs-md); color: var(--muted); margin-left: calc(.3 * var(--u)); font-weight: 600; }
+.tv-stat-sub { font-size: var(--fs-xs); color: var(--muted); }
+.tv-bars { list-style: none; display: grid; gap: calc(.55 * var(--u)); }
+.tv-bars li { display: grid; grid-template-columns: calc(8 * var(--u)) 1fr calc(4 * var(--u)) calc(8.5 * var(--u)); align-items: center; gap: calc(.8 * var(--u)); min-height: calc(2.4 * var(--u)); }
+.tv-bar { height: calc(1.1 * var(--u)); border-radius: 99px; background: var(--primary-soft); overflow: hidden; }
+.tv-bar span { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
+.tv-bars.fit { flex: 1; min-height: 0; grid-auto-rows: minmax(0, calc(2.6 * var(--u))); align-content: start; gap: calc(.3 * var(--u)); }
+.tv-bars.fit li { min-height: 0; font-size: var(--fs-sm); }
+.tv-bars.fit .tv-bar { height: calc(.9 * var(--u)); }
+.tv-bar.gold { background: var(--gold-soft); } .tv-bar.gold span { background: var(--gold); }
+.tv-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tv-num { text-align: right; font-variant-numeric: tabular-nums; }
+.tv-sub { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; text-align: right; }
+.tv-sub.bad { color: var(--danger); font-weight: 700; }
+.tv-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-md); }
+.tv-table th, .tv-table td { padding: calc(.5 * var(--u)) calc(.7 * var(--u)); border-bottom: 1px solid var(--line-2); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-table th { color: var(--muted); font-weight: 600; font-size: var(--fs-sm); }
+.tv-table td.num { font-variant-numeric: tabular-nums; }
+.tv-chip { display: inline-flex; align-items: center; justify-content: center; min-width: calc(7.5 * var(--u)); padding: calc(.15 * var(--u)) calc(.7 * var(--u)); border-radius: 99px; font-weight: 700; font-size: var(--fs-xs); }
+.tv-chip.urgent { background: var(--danger-soft); color: var(--danger); }
+.tv-chip.inbox { background: var(--gold-soft); color: var(--warn); }
+.tv-chip.overdue { background: var(--warn-soft); color: var(--warn); }
+.tv-chip.stale { background: var(--line-2); color: var(--muted); }
+.tv-cols { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--g); min-height: 0; }
+.tv-col { display: flex; flex-direction: column; align-items: stretch; gap: calc(.5 * var(--u)); min-height: 0; }
+.tv-col-bars { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: calc(.5 * var(--u)); align-items: end; min-height: calc(10 * var(--u)); padding: 0 calc(1.2 * var(--u)); border-bottom: 1px solid var(--line); }
+.tv-col-bars div { position: relative; border-radius: calc(.5 * var(--u)) calc(.5 * var(--u)) 0 0; background: var(--primary); min-height: 2px; }
+.tv-col-bars div.gold { background: var(--gold); }
+.tv-col-bars b { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: calc(.3 * var(--u)); text-align: center; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--ink); }
+.tv-col-label { text-align: center; font-weight: 700; }
+.tv-col-sub { text-align: center; color: var(--muted); font-size: var(--fs-xs); }
+.tv-legend { display: flex; gap: calc(1.6 * var(--u)); color: var(--muted); font-size: var(--fs-sm); margin-top: calc(.8 * var(--u)); }
+.tv-legend i { display: inline-block; width: calc(1 * var(--u)); height: calc(1 * var(--u)); border-radius: 2px; margin-right: calc(.4 * var(--u)); background: var(--primary); vertical-align: middle; }
+.tv-legend i.gold { background: var(--gold); }
+.tv-empty, .tv-note { color: var(--muted); font-size: var(--fs-sm); }
+.tv-center { flex: 1; display: grid; place-content: center; text-align: center; font-size: var(--fs-xl); color: var(--muted); gap: var(--g); }
+.tv-foot { display: flex; justify-content: space-between; gap: calc(2 * var(--u)); padding: calc(.7 * var(--u)) calc(2.4 * var(--u)); color: var(--muted); font-size: var(--fs-xs); border-top: 1px solid var(--line); background: var(--card); }
+@media (prefers-reduced-motion: reduce) { .tv-progress span { animation: none; width: 100%; } }
+/* 세로로 세운 TV·휴대폰(담임목사님 휴대폰 등): 칸을 위아래로 */
+@media (max-aspect-ratio: 1/1) {
+  .tv { --u: min(2.1vw, 1.2vh); height: auto; min-height: 100vh; }
+  body.tv-body-page { overflow: auto; }
+  .tv-top { grid-template-columns: 1fr auto; } .tv-tabs { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+  .tv-row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tv-row2 { grid-template-columns: minmax(0, 1fr); }
+  .tv-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
