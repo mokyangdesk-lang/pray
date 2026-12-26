@@ -1,6 +1,6 @@
 # 365 기도동행
 
-할렐루야교회 중보기도팀 · 만든 곳 AI목양지원센터 (mokyangdesk.com)
+중보기도팀 · 만든 곳 AI목양지원센터 (mokyangdesk.com)
 
 - 성도 앱: index.html (교구 링크: ?p=p5)
 - 목회자 앱: pastor.html
