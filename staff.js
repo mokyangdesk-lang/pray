@@ -365,7 +365,56 @@
     var out = el('div');
     var run = function () { out.innerHTML = GD.skel(3); listView({ view: 'all', parish_id: ps.value, status: st.value, q: q.value.trim() }, out); };
     ps.onchange = run; st.onchange = run; var t; q.oninput = function () { clearTimeout(t); t = setTimeout(run, 350); };
-    p.appendChild(el('div', { class: 'toolbar' }, [ps, st, q])); p.appendChild(out); run();
+    var cur = function () { return { view: 'all', parish_id: ps.value, status: st.value, q: q.value.trim(), limit: 3000 }; };
+    var what = function () { return [ps.options[ps.selectedIndex].text, st.options[st.selectedIndex].text].concat(q.value.trim() ? ['검색: ' + q.value.trim()] : []).join(' · '); };
+    var xb = el('button', { type: 'button', class: 'btn btn-line btn-sm', text: '엑셀로 받기', onclick: function () { exportList('xlsx', cur(), what(), xb); } });
+    var pb = el('button', { type: 'button', class: 'btn btn-line btn-sm', text: '인쇄 · PDF', onclick: function () { exportList('print', cur(), what(), pb); } });
+    p.appendChild(el('div', { class: 'toolbar' }, [ps, st, q]));
+    p.appendChild(el('div', { class: 'grid-2 export-bar' }, [xb, pb]));
+    p.appendChild(out); run();
+  }
+
+  /* ───────── 내보내기: 엑셀 · 인쇄(PDF) ───────── */
+  function exportList(kind, f, what, btn) {
+    if (!window.GDX) return GD.toast('잠시 뒤 다시 눌러 주세요');
+    var label = btn.textContent; btn.disabled = true; btn.textContent = '준비 중…';
+    var p2 = function (n) { return ('0' + n).slice(-2); };
+    var full = function (v) { var d = new Date(v); return isNaN(d) ? String(v || '') : d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+    var uniq = function (a) { var o = []; a.forEach(function (v) { if (v && o.indexOf(v) < 0 && !(v === '긴급 요청' && o.indexOf('긴급') >= 0)) o.push(v); }); return o; };
+    var stamp = function () { var d = new Date(); return today() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+    call('gd_list', { f: f }).then(function (rows) {
+      if (!rows.length) return GD.toast('내보낼 기도제목이 없습니다');
+      var fields = rows.map(function (r) {
+        return {
+          at: full(r.created_at), parish: r.parish || ('배정 대기' + (r.parish_choice ? ' (' + r.parish_choice + ')' : '')),
+          name: r.purged ? '(삭제됨)' : r.name + (r.is_minor ? ' (14세 미만)' : ''), phone: r.purged ? '' : (r.phone || ''), rel: r.relation || '',
+          cat: (r.categories || []).join(', '), content: r.purged ? '(보관 기간이 지나 내용이 삭제되었습니다)' : (r.content || ''),
+          sit: uniq([r.situation, r.priority, r.urgent ? '긴급 요청' : '', r.crisis ? '위기 표현' : '']).join(' · '), date: r.important_date || '',
+          care: (r.care || []).map(careLabel).join(', '), scope: scopeLabel(r.scope), status: STATUS[r.status] || r.status,
+          last: r.last_contact ? full(r.last_contact).slice(0, 10) : '', next: r.next_due && r.status !== 'closed' ? String(r.next_due).slice(0, 10) : '',
+          prayed: r.prayed_count || 0, note: r.member_note || ''
+        };
+      });
+      if (kind === 'xlsx') {
+        var cols = [['접수', 16], ['교구', 11], ['성함', 12], ['연락처', 15], ['기도 대상', 10], ['분야', 16], ['기도제목', 60, 1], ['상황', 14], ['중요한 날짜', 12],
+          ['원하는 돌봄', 22, 1], ['공유 범위', 14], ['상태', 10], ['마지막 연락', 12], ['다음 연락', 12], ['함께 기도', 9, 0, 1], ['성도가 전한 응답', 36, 1]]
+          .map(function (c) { return { title: c[0], width: c[1], wrap: !!c[2], num: !!c[3] }; });
+        var data = fields.map(function (r) { return [r.at, r.parish, r.name, r.phone, r.rel, r.cat, r.content, r.sit, r.date, r.care, r.scope, r.status, r.last, r.next, r.prayed, r.note]; });
+        GDX.download(GDX.xlsx('기도제목', cols, data), '365기도동행_기도제목_' + today() + '.xlsx');
+        GD.toast(rows.length + '건을 엑셀 파일로 받았습니다');
+      } else {
+        var e = GDX.esc;
+        var h = '<div class="pr-head"><h1>365 기도동행 · 기도제목</h1><p>' + e(what) + ' · ' + rows.length + '건 · ' + e(stamp()) + ' 출력 · ' + e(me.name) + '</p></div>';
+        fields.forEach(function (r, i) {
+          h += '<section class="pr-item"><div class="pr-top"><b>' + (i + 1) + '. ' + e(r.name) + '</b><span>' + e(r.parish) + '</span><span>' + e(r.status) + '</span><span>' + e(r.at) + '</span></div>' +
+            '<dl>' + [['연락처', r.phone], ['기도 대상', r.rel], ['분야', r.cat], ['상황', r.sit], ['중요한 날짜', r.date], ['원하는 돌봄', r.care], ['공유 범위', r.scope], ['연락', [r.last && '마지막 ' + r.last, r.next && '다음 ' + r.next].filter(Boolean).join(' · ')], ['함께 기도', r.prayed ? r.prayed + '번' : '']]
+              .filter(function (k) { return k[1]; }).map(function (k) { return '<dt>' + e(k[0]) + '</dt><dd>' + e(k[1]) + '</dd>'; }).join('') + '</dl>' +
+            '<div class="pr-content">' + e(r.content) + '</div>' + (r.note ? '<div class="pr-note">성도가 전한 응답 · ' + e(r.note) + '</div>' : '') + '</section>';
+        });
+        h += '<p class="pr-foot">성도의 개인정보와 기도제목이 담긴 문서입니다. 돌봄에만 쓰시고, 다 쓴 뒤에는 파기해 주세요.</p>';
+        GDX.printHtml(h);
+      }
+    }).catch(function (err) { GD.toast(err.message); }).then(function () { btn.disabled = false; btn.textContent = label; });
   }
 
   /* ───────── 관리자: 사역자 ───────── */
