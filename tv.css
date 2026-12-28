@@ -76,3 +76,9 @@ body.tv-body-page { padding: 0; min-height: 100vh; overflow: hidden; background:
   .tv-row2 { grid-template-columns: minmax(0, 1fr); }
   .tv-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+/* v2.4 슬라이드 전환 */
+.tv-in { animation: tvin .45s ease both; }
+.tv-out { animation: tvout .28s ease both; }
+@keyframes tvin { from { opacity: 0; transform: translateY(calc(.5 * var(--u))); } }
+@keyframes tvout { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tv-in, .tv-out { animation: none; } }

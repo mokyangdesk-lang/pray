@@ -196,7 +196,7 @@
 
   function loadMy() {
     showView('myView');
-    var box = $('#myList'); box.innerHTML = '<div class="empty">불러오는 중…</div>';
+    var box = $('#myList'); box.innerHTML = GD.skel(3);
     var receipts = GD.store.get(RKEY, []);
     if (!receipts.length) { box.innerHTML = '<div class="empty">아직 이 휴대폰에서 보낸 기도제목이 없습니다.</div>'; return; }
     hashAll(receipts).then(function () { return GD.rpc('gd_my', { receipts: receipts }); }).then(function (rows) {

@@ -65,18 +65,27 @@
     var k = SLIDES[slide][0];
     return k === 'all' ? slideAll(data) : k === 'care' ? slideCare(data) : slideTrend(data);
   }
-  function paint() {
-    var c = clock();
+  function paint(anim) {
+    var c = clock(), inc = anim ? ' tv-in' : '', spent = Math.max(0, Date.now() - slideAt);
     root.innerHTML = '<header class="tv-top"><div class="tv-brand"><b>' + esc((data && data.title) || '365 기도동행') + '</b><small>' + esc((data && data.church) || '') + ' 중보기도 현황판</small></div>' +
       '<nav class="tv-tabs" aria-label="화면 고르기">' + SLIDES.map(function (s, i) { return '<button type="button" data-i="' + i + '" class="' + (i === slide ? 'on' : '') + '"' + (i === slide ? ' aria-current="true"' : '') + '>' + esc(s[1]) + '</button>'; }).join('') + '</nav>' +
       '<div class="tv-clock"><b id="tvTime">' + c.time + '</b><span id="tvDate">' + c.date + '</span></div></header>' +
-      '<main class="tv-main"><div class="tv-head"><h1>' + esc(SLIDES[slide][1]) + '</h1><p>' + esc(SLIDES[slide][2]) + '</p></div>' +
-      '<div class="tv-progress" aria-hidden="true"><span style="animation-duration:' + SLIDE_MS + 'ms"></span></div><div class="tv-pane">' + body() + '</div></main>' +
+      '<main class="tv-main"><div class="tv-head' + inc + '"><h1>' + esc(SLIDES[slide][1]) + '</h1><p>' + esc(SLIDES[slide][2]) + '</p></div>' +
+      '<div class="tv-progress" aria-hidden="true"><span style="animation-duration:' + SLIDE_MS + 'ms;animation-delay:-' + spent + 'ms"></span></div><div class="tv-pane' + inc + '">' + body() + '</div></main>' +
       '<footer class="tv-foot"><span>' + (data && !data.show_names ? '이름은 가려서 보입니다 · ' : '') + '기도 내용과 전화번호는 보이지 않습니다</span><span>' +
       (fetchedAt ? '갱신 ' + pad(fetchedAt.getHours()) + ':' + pad(fetchedAt.getMinutes()) + ' · ' : '') + '만든 곳 AI목양지원센터</span></footer>';
     Array.prototype.forEach.call(root.querySelectorAll('[data-i]'), function (b) { b.onclick = function () { go(Number(b.getAttribute('data-i'))); }; });
   }
-  function go(i) { slide = i; clearTimeout(slideT); paint(); slideT = setTimeout(function () { go((slide + 1) % SLIDES.length); }, SLIDE_MS); }
+  var slideAt = Date.now(), fadeT = null;
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function go(i) {
+    clearTimeout(slideT); clearTimeout(fadeT);
+    var show = function () { slide = i; slideAt = Date.now(); paint(!calm); slideT = setTimeout(function () { go((slide + 1) % SLIDES.length); }, SLIDE_MS); };
+    var parts = root.querySelectorAll('.tv-head, .tv-pane');
+    if (calm || !data || !parts.length || i === slide) return show();
+    Array.prototype.forEach.call(parts, function (p) { p.classList.remove('tv-in'); p.classList.add('tv-out'); });
+    fadeT = setTimeout(show, 280);
+  }
   function load() {
     if (!key) return paint();
     rpc('gd_tv_public', { k: key }).then(function (d) { data = d; error = ''; fetchedAt = new Date(); paint(); })

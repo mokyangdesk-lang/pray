@@ -160,7 +160,7 @@
     }).catch(function () {});
   }
   function pane() { return $('#pane'); }
-  function loading() { pane().innerHTML = '<div class="empty">불러오는 중…</div>'; }
+  function loading() { pane().innerHTML = GD.skel(3); }
   function failPane(e) { pane().innerHTML = ''; pane().appendChild(el('div', { class: 'empty', text: e.message })); }
 
   function go(v) {
@@ -363,7 +363,7 @@
     var st = el('select', { class: 'select' }, [['', '모든 상태'], ['new', '배정 대기'], ['assigned', '배정'], ['contacted', '연락 완료'], ['closed', '종결']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
     var q = el('input', { class: 'input q', type: 'search', placeholder: '이름·내용 검색' });
     var out = el('div');
-    var run = function () { out.innerHTML = '<div class="empty">불러오는 중…</div>'; listView({ view: 'all', parish_id: ps.value, status: st.value, q: q.value.trim() }, out); };
+    var run = function () { out.innerHTML = GD.skel(3); listView({ view: 'all', parish_id: ps.value, status: st.value, q: q.value.trim() }, out); };
     ps.onchange = run; st.onchange = run; var t; q.oninput = function () { clearTimeout(t); t = setTimeout(run, 350); };
     p.appendChild(el('div', { class: 'toolbar' }, [ps, st, q])); p.appendChild(out); run();
   }
@@ -561,7 +561,7 @@
     }[sub];
     p.appendChild(el('div', { class: 'note ok' }, [el('div', { text: help })]));
     var box = el('div'); p.appendChild(box);
-    box.innerHTML = '<div class="empty">불러오는 중…</div>';
+    box.innerHTML = GD.skel(3);
     loadOptions().then(function (o) {
       if (!o.care || !o.care.length && !o.scope.length) {
         box.innerHTML = ''; box.appendChild(el('div', { class: 'note warn' }, [el('div', { html: '<b>데이터베이스 업데이트가 필요합니다</b>Supabase SQL Editor에서 3_options.sql 을 한 번 실행해 주세요.' })])); return;

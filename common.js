@@ -57,16 +57,34 @@
     setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 300); }, ms || 2600);
   }
   function modal(title, body, actions) {
-    var close = function () { m.remove(); document.body.classList.remove('locked'); };
-    var box = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
+    var prev = document.activeElement, closed = false;
+    var onKey = function (e) { if (e.key === 'Escape') { var all = document.querySelectorAll('.overlay:not(.closing)'); if (all[all.length - 1] === m) close(); } };
+    var close = function () {
+      if (closed) return; closed = true;
+      document.removeEventListener('keydown', onKey);
+      m.classList.add('closing'); box.removeAttribute('role');
+      setTimeout(function () {
+        m.remove();
+        if (!document.querySelector('.overlay')) document.body.classList.remove('locked');
+        try { if (prev && prev.focus && document.contains(prev)) prev.focus({ preventScroll: true }); } catch (_) {}
+      }, 180);
+    };
+    var box = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' }, [
       el('div', { class: 'sheet-head' }, [el('h3', { text: title }), el('button', { class: 'icon-btn', type: 'button', 'aria-label': '닫기', text: '✕', onclick: function () { close(); } })]),
       el('div', { class: 'sheet-body' }, [body]),
       actions && actions.length ? el('div', { class: 'sheet-foot' }, actions) : null
     ]);
     var m = el('div', { class: 'overlay', onclick: function (e) { if (e.target === m) close(); } }, [box]);
     document.body.appendChild(m); document.body.classList.add('locked');
+    document.addEventListener('keydown', onKey);
+    try { box.focus({ preventScroll: true }); } catch (_) {}
     m.close = close;
     return m;
+  }
+  function skel(n) {
+    var h = '<div class="skel" role="status" aria-label="불러오는 중">';
+    for (var i = 0; i < (n || 3); i++) h += '<div class="skel-item"><div class="skel-line w1"></div><div class="skel-line w2"></div><div class="skel-line w3"></div></div>';
+    return h + '</div>';
   }
   function fmtDate(s, withTime) {
     if (!s) return '';
@@ -289,6 +307,6 @@
 
   function configured() { return CFG.SUPABASE_URL && CFG.SUPABASE_URL.indexOf('여기에') < 0; }
 
-  window.GD = { rpc: rpc, store: store, $: $, $$: $$, el: el, toast: toast, modal: modal, fmtDate: fmtDate, ago: ago, busy: busy, copy: copy,
+  window.GD = { rpc: rpc, store: store, $: $, $$: $$, el: el, toast: toast, modal: modal, skel: skel, fmtDate: fmtDate, ago: ago, busy: busy, copy: copy,
     smsLink: smsLink, isIOS: isIOS, Install: Install, Font: Font, Card: Card, registerSW: registerSW, configured: configured, fit: fit };
 })();
