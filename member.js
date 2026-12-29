@@ -4,13 +4,14 @@
   var $ = GD.$, $$ = GD.$$, el = GD.el;
   var params = new URLSearchParams(location.search);
   var CFGD = null;           // 서버 설정
-  var state = { cats: [], care: [], time: '아무 때나', scope: '', forWhom: 'self', minor: false, linkParish: null };
+  var state = { cats: [], care: [], time: '아무 때나', scope: '', subscope: '', forWhom: 'self', minor: false, linkParish: null };
   // 서버를 아직 3_options.sql 로 올리지 않았을 때 쓰는 기본 선택지 (지금 화면과 같음)
   var DEFAULT_OPTS = {
     care: [{ code: 'pray', label: '기도만 부탁해요', icon: '🙏', base: 'pray' }, { code: 'call', label: '전화로 기도해 주세요', icon: '📞', base: 'call' },
       { code: 'meet', label: '만나서 기도하고 싶어요', icon: '☕', base: 'meet' }, { code: 'visit', label: '심방(가정·병원)을 원해요', icon: '🏠', base: 'visit' },
       { code: 'team', label: '중보기도팀도 함께해 주세요', icon: '🤝', base: 'team' }],
-    scope: [{ code: 'staff', label: '담당 목회자만', base: 'staff' }, { code: 'team', label: '중보기도팀과 함께', base: 'team' }, { code: 'anon', label: '이름 없이 내용만', base: 'anon' }]
+    scope: [{ code: 'staff', label: '담당 목회자만', base: 'staff' }, { code: 'team', label: '중보기도팀과 함께', base: 'team' }, { code: 'anon', label: '이름 없이 내용만', base: 'anon' }],
+    subscope: []
   };
   var OPTS = DEFAULT_OPTS, CARE_BASE = {};
   var RKEY = 'gd_receipts';
@@ -94,7 +95,7 @@
     OPTS.scope.forEach(function (o) {
       scopeBox.appendChild(el('button', { type: 'button', class: 'choice', 'data-v': o.code, 'aria-pressed': 'false' }, [o.icon ? el('span', { class: 'ic', text: o.icon }) : null, o.label]));
     });
-    $('#scopeField').hidden = OPTS.scope.length < 2;   // 하나뿐이면 고를 필요가 없으니 숨김
+    $('#scopeField').hidden = OPTS.scope.length < 2 && !(OPTS.subscope || []).length;   // 고를 것이 없으면 숨김
     resetChoices();
 
     // 분야 (묶음별, 같은 크기 버튼)
@@ -127,6 +128,19 @@
     state.care = defaultCare(); paintCare();
     state.scope = OPTS.scope.length ? OPTS.scope[0].code : '';
     $$('#scope .choice').forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.v === state.scope ? 'true' : 'false'); });
+    state.subscope = ''; renderSub();
+  }
+
+  // 공유 범위 칸을 누르면, 그 칸에 달린 「공개 범위」를 한 번 더 고릅니다 (관리자가 정함)
+  function renderSub() {
+    var subs = (OPTS.subscope || []).filter(function (o) { return o.parent === state.scope; });
+    var box = $('#subscope'); box.innerHTML = '';
+    if (!subs.some(function (o) { return o.code === state.subscope; })) state.subscope = subs.length ? subs[0].code : '';
+    subs.forEach(function (o) {
+      box.appendChild(el('button', { type: 'button', class: 'choice', 'data-v': o.code, 'aria-pressed': o.code === state.subscope ? 'true' : 'false' }, [o.icon ? el('span', { class: 'ic', text: o.icon }) : null, o.label]));
+    });
+    $('#subscopeWrap').hidden = subs.length < 2;
+    if (GD.fit) GD.fit(box);
   }
 
   // 돌봄 (여러 개, '기도만' 처리 방식은 단독)
@@ -139,7 +153,7 @@
     if (!state.care.length) state.care = defaultCare();
     paintCare(); syncCare();
   });
-  single($('#time'), 'time'); single($('#scope'), 'scope');
+  single($('#time'), 'time'); single($('#scope'), 'scope', renderSub); single($('#subscope'), 'subscope');
   single($('#forWhom'), 'forWhom', function () { $('#relationField').hidden = state.forWhom !== 'other'; });
   single($('#minor'), 'minorV', function () { state.minor = state.minorV === 'yes'; syncMinor(); });
   $('#content').addEventListener('input', function () { $('#cnt').textContent = this.value.length; });
@@ -154,7 +168,7 @@
       name: $('#name').value.trim(), phone: $('#phone').value.trim(), is_minor: state.minor,
       parish: code && code[0] !== '@' ? code : '', parish_choice: code && code[0] === '@' ? code.slice(1) : '', via_link: !!state.linkParish,
       for_whom: state.forWhom, relation: $('#relation').value.trim(), categories: state.cats.slice(), content: $('#content').value.trim(),
-      important_date: $('#date').value, care: state.care.slice(), contact_time: state.time, scope: state.scope, urgent: $('#urgent').checked,
+      important_date: $('#date').value, care: state.care.slice(), contact_time: state.time, scope: state.scope, subscope: state.subscope, urgent: $('#urgent').checked,
       consent: $('#consent').checked, consent_sensitive: $('#consentSensitive').checked, website: $('#website').value
     };
     if (!code) return fail('소속 교구를 골라 주세요.');

@@ -281,3 +281,10 @@ a { color: var(--primary); }
   #printArea .pr-note { margin-top: 4pt; font-size: 9pt; color: #24513f; }
   #printArea .pr-foot { margin-top: 10pt; font-size: 8pt; color: #777; text-align: center; }
 }
+
+/* v2.6 공개 범위 (공유 범위 아래 한 번 더 고르기) */
+.sub-scope { margin-top: 12px; padding: 12px; border-radius: 12px; background: #f3efe7; }
+.sub-scope .lb { font-size: 13px; margin-bottom: 8px; }
+.sub-opts { display: grid; gap: var(--gap); margin: 0 0 0 20px; }
+.sub-opts .item { background: #faf8f3; }
+.sub-opts .sub-add { justify-self: start; padding: 0 14px; }

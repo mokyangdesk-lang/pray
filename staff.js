@@ -12,10 +12,17 @@
   // 처리 방식 설명 (관리자 선택지 화면)
   var CARE_BASE = [['pray', '기도만 (따로 연락하지 않음)'], ['call', '전화 연락 (2일 안)'], ['meet', '만나서 기도 (3일 안 연락)'], ['visit', '심방 (3일 안 연락)'], ['team', '중보기도팀 함께']];
   var SCOPE_BASE = [['staff', '담당 목회자만 봄'], ['team', '중보기도팀도 봄 (이름 일부 가림)'], ['anon', '중보기도팀도 봄 (이름 숨김)']];
-  var OPT = { care: [], scope: [] };      // 관리자가 정한 선택지 (숨긴 것 포함)
+  var OPT = { care: [], scope: [], subscope: [] };      // 관리자가 정한 선택지 (숨긴 것 포함)
   function careOpt(c) { return (OPT.care || []).filter(function (x) { return x.code === c; })[0]; }
   function careLabel(c) { var o = careOpt(c); return o ? o.label : (CARE[c] || c); }
   function careBase(c) { var o = careOpt(c); return o ? o.base : c; }
+  var SUB_BASE = [['open', '공개 — 중보기도팀원 모두 봄'], ['closed', '비공개 — 목회자 · 관리자 · 중보기도 임원만 봄']];
+  // 공유 범위 + 공개 범위(하위 선택)를 한 줄로
+  function scopeText(r) {
+    var t = scopeLabel(r.scope), so = (OPT.subscope || []).filter(function (x) { return x.code === r.subscope; })[0];
+    if (so) t += ' · ' + so.label; else if (r.restricted) t += ' · 비공개';
+    return t;
+  }
   function scopeLabel(b) { var l = OPT.scope || []; var o = l.filter(function (x) { return x.base === b && x.active; })[0] || l.filter(function (x) { return x.base === b; })[0]; return o ? o.label : (SCOPE[b] || b); }
   function loadOptions() { return call('gd_options_all').then(function (o) { OPT = o; return o; }).catch(function () { return OPT; }); }
   var ROLE = { super: '최고관리자', admin: '관리자', pastor: '교구 목회자', team: '중보기도팀원' };
@@ -196,6 +203,7 @@
     if (r.situation && ['기도만', '긴급', '위기'].indexOf(r.situation) < 0) t.push([r.situation, '']);
     if (r.status === 'contacted' || r.status === 'closed') t.push([STATUS[r.status], '']);
     if (r.next_due && r.status !== 'closed') t.push(['연락일 ' + GD.fmtDate(r.next_due), r.next_due <= today() ? 'red' : '']);
+    if (r.restricted) t.push(['비공개', 'gold']);
     if (r.is_minor) t.push(['14세 미만', 'gold']);
     if (r.answered) t.push(['응답 감사', 'gold']);
     return el('div', { class: 'tags' }, t.map(function (x) { return el('span', { class: 'tag ' + x[1], text: x[0] }); }));
@@ -265,7 +273,7 @@
     if (r.important_date) row('중요한 날짜', r.important_date);
     row('원하는 돌봄', (r.care || []).map(careLabel).join(', '));
     if (r.contact_time && (r.care || []).some(function (c) { var b = careBase(c); return b === 'call' || b === 'meet' || b === 'visit'; })) row('연락 시간', r.contact_time);
-    row('공유 범위', scopeLabel(r.scope));
+    row('공유 범위', scopeText(r));
     row('접수', GD.fmtDate(r.created_at, true));
     row('상태', STATUS[r.status] + (r.last_contact ? ' · 마지막 연락 ' + GD.fmtDate(r.last_contact) : '') + (r.next_due && r.status !== 'closed' ? ' · 다음 연락 ' + GD.fmtDate(r.next_due) : ''));
     row('함께 기도', (r.prayed_count || 0) + '번');
@@ -390,7 +398,7 @@
           name: r.purged ? '(삭제됨)' : r.name + (r.is_minor ? ' (14세 미만)' : ''), phone: r.purged ? '' : (r.phone || ''), rel: r.relation || '',
           cat: (r.categories || []).join(', '), content: r.purged ? '(보관 기간이 지나 내용이 삭제되었습니다)' : (r.content || ''),
           sit: uniq([r.situation, r.priority, r.urgent ? '긴급 요청' : '', r.crisis ? '위기 표현' : '']).join(' · '), date: r.important_date || '',
-          care: (r.care || []).map(careLabel).join(', '), scope: scopeLabel(r.scope), status: STATUS[r.status] || r.status,
+          care: (r.care || []).map(careLabel).join(', '), scope: scopeText(r), status: STATUS[r.status] || r.status,
           last: r.last_contact ? full(r.last_contact).slice(0, 10) : '', next: r.next_due && r.status !== 'closed' ? String(r.next_due).slice(0, 10) : '',
           prayed: r.prayed_count || 0, note: r.member_note || ''
         };
@@ -433,7 +441,7 @@
         var pn = (me.all_parishes || []).filter(function (x) { return (s.parish_ids || []).indexOf(x.id) >= 0; }).map(function (x) { return x.name; }).join(', ');
         list.appendChild(el('div', { class: 'item' + (s.active ? '' : ' closed-row') }, [
           el('div', { class: 'item-head' }, [el('span', { class: 'item-name', text: s.name + (s.title ? ' ' + s.title : '') + (s.me ? ' (나)' : '') }), el('span', { class: 'item-meta', text: s.last_login ? '최근 ' + GD.ago(s.last_login) : '로그인 전' })]),
-          el('div', { class: 'tags' }, [el('span', { class: 'tag ' + (isAdm(s.role) ? 'gold' : 'green'), text: ROLE[s.role] }), pn ? el('span', { class: 'tag', text: pn }) : null, s.active ? null : el('span', { class: 'tag red', text: '사용 중지' })]),
+          el('div', { class: 'tags' }, [el('span', { class: 'tag ' + (isAdm(s.role) ? 'gold' : 'green'), text: ROLE[s.role] }), s.role === 'team' && s.officer ? el('span', { class: 'tag gold', text: '임원' }) : null, pn ? el('span', { class: 'tag', text: pn }) : null, s.active ? null : el('span', { class: 'tag red', text: '사용 중지' })]),
           el('div', { class: 'small muted', style: 'margin-bottom:10px', text: [s.phone, s.email].filter(Boolean).join(' · ') || '연락처 없음' }),
           el('div', { class: 'grid-2' }, [
             el('button', { type: 'button', class: 'btn btn-line btn-sm', text: '수정', disabled: locked, onclick: function () { staffForm(s); } }),
@@ -453,7 +461,7 @@
     var roleBox = el('div', { class: 'choices' });
     roleOpts.forEach(function (r) {
       roleBox.appendChild(el('button', { type: 'button', class: 'choice', 'data-v': r[0], 'aria-pressed': role === r[0] ? 'true' : 'false', text: r[1], onclick: function () {
-        role = r[0]; $$('.choice', roleBox).forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.v === role ? 'true' : 'false'); }); parField.hidden = role === 'team'; parLb.textContent = isAdm(role) ? PAR_ADMIN : PAR_PASTOR; pwField.hidden = isNew || !isAdm(role) || !!s.me;
+        role = r[0]; $$('.choice', roleBox).forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.v === role ? 'true' : 'false'); }); parField.hidden = role === 'team'; offField.hidden = role !== 'team'; parLb.textContent = isAdm(role) ? PAR_ADMIN : PAR_PASTOR; pwField.hidden = isNew || !isAdm(role) || !!s.me;
       } }));
     });
     var parBox = el('div', { class: 'choices three' });
@@ -467,10 +475,12 @@
     var pw = el('input', { class: 'input', type: 'text', maxlength: '72', autocomplete: 'off', placeholder: '바꿀 때만 입력 (8자 이상)' });
     var pwField = el('div', { class: 'field', hidden: isNew || !isAdm(role) || s.me }, [el('label', { class: 'lb', text: '새 비밀번호 (선택)' }), pw]);
     var parField = el('div', { class: 'field', hidden: role === 'team' }, [parLb, parBox]);
+    var off = el('input', { type: 'checkbox', checked: !!s.officer });
+    var offField = el('div', { class: 'field', hidden: role !== 'team' }, [el('label', { class: 'check', style: 'margin:0' }, [off, '중보기도 임원 (「비공개」로 받은 기도제목도 봅니다)'])]);
     var act = el('label', { class: 'check', style: 'margin:0' }, [el('input', { type: 'checkbox', checked: active, onchange: function () { active = this.checked; } }), '사용 중 (끄면 바로 로그아웃되고 로그인할 수 없습니다)']);
     var body = el('div', {}, [
       el('div', { class: 'grid-2' }, [el('div', { class: 'field' }, [el('label', { class: 'lb', text: '이름' }), f.name]), el('div', { class: 'field' }, [el('label', { class: 'lb', text: '직분' }), f.title])]),
-      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '역할' }), roleBox]), parField, pwField,
+      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '역할' }), roleBox]), parField, offField, pwField,
       el('div', { class: 'grid-2' }, [el('div', { class: 'field' }, [el('label', { class: 'lb', text: '휴대폰' }), f.phone]), el('div', { class: 'field' }, [el('label', { class: 'lb', text: '이메일' }), f.email])]),
       isNew ? el('p', { class: 'small muted', text: '저장하면 8자리 코드가 만들어지고, 문자로 바로 보낼 수 있습니다.' }) : act
     ]);
@@ -479,6 +489,10 @@
     save.addEventListener('click', function () {
       GD.busy(save, true);
       call('gd_staff_save', { p: { id: s.id || '', name: f.name.value, title: f.title.value, role: role, parish_ids: role === 'team' ? [] : pids, phone: f.phone.value, email: f.email.value, active: active, password: pwField.hidden ? '' : pw.value } })
+        .then(function (r) {
+          var want = role === 'team' && off.checked;
+          return (want !== !!s.officer || (isNew && want)) && r.id ? call('gd_staff_officer', { p_id: r.id, p_on: want }).then(function () { return r; }) : r;
+        })
         .then(function (r) { m.close(); staffView(); if (r.code) codeModal({ name: f.name.value.trim(), title: f.title.value.trim(), role: role, phone: f.phone.value, email: f.email.value, parish_ids: pids }, r.code); else GD.toast('저장했습니다'); })
         .catch(function (e) { GD.busy(save, false); GD.toast(e.message); });
     });
@@ -592,7 +606,7 @@
 
   /* ───────── 관리자: 선택지 (돌봄 종류 · 공유 범위 · 기도 분야) ───────── */
   var GRP = [['삶', '삶의 자리'], ['믿음', '믿음의 자리'], ['함께', '함께 드리는 기도 · 감사']];
-  var OPT_MAX = { care: 16, scope: 14, cats: 10 };
+  var OPT_MAX = { care: 16, scope: 14, subscope: 24, cats: 10 };
   function baseName(kind, b) { var l = (kind === 'care' ? CARE_BASE : SCOPE_BASE).filter(function (x) { return x[0] === b; })[0]; return l ? l[1] : b; }
 
   function optsView(sub) {
@@ -605,7 +619,7 @@
     p.appendChild(seg);
     var help = {
       care: '성도 앱 「어떤 돌봄을 원하시나요?」에 보이는 버튼입니다. 새 버튼을 넣을 때는 처리 방식을 고르면, 그에 맞춰 우선순위와 연락 기한이 자동으로 잡힙니다.',
-      scope: '성도 앱 「기도제목 공유 범위」 버튼입니다. 누가 볼 수 있는지는 처리 방식으로만 정해지므로, 이름을 바꿔도 보안 규칙은 그대로입니다. 하나만 남기면 성도 화면에서 이 칸이 숨겨집니다.',
+      scope: '성도 앱 「기도제목 공유 범위」 버튼입니다. 누가 볼 수 있는지는 처리 방식으로만 정해지므로, 이름을 바꿔도 보안 규칙은 그대로입니다. 하나만 남기면 성도 화면에서 이 칸이 숨겨집니다. 칸마다 「＋ 공개 범위 추가」로 그 칸을 눌렀을 때 한 번 더 고를 선택지(공개 / 비공개)를 붙일 수 있습니다.',
       cats: '성도 앱 「기도 분야」 버튼입니다. 새 분야에 맞는 말씀이 아직 없으면 일반 말씀과 기도문으로 카드를 만듭니다.'
     }[sub];
     p.appendChild(el('div', { class: 'note ok' }, [el('div', { text: help })]));
@@ -659,6 +673,10 @@
           el('button', { type: 'button', class: 'btn btn-line', text: '수정', onclick: function () { optForm(sub, o, box); } }),
           el('button', { type: 'button', class: 'btn ' + (o.active ? 'btn-soft' : 'btn-primary'), text: o.active ? '숨기기' : '보이기', onclick: toggle })])])]));
     });
+    if (sub === 'scope') {   // 칸마다 하위 선택지(공개 범위)
+      var items = $$('.item', list);
+      rows.forEach(function (o, i) { if (o.base !== 'staff') items[i].after(subOpts(o, box)); });
+    }
     if (!rows.length) list.appendChild(el('div', { class: 'empty', text: '선택지가 없습니다. 아래에서 추가해 주세요.' }));
     box.appendChild(list);
     box.appendChild(el('div', { class: 'grid-2', style: 'margin-top:12px' }, [
@@ -666,16 +684,46 @@
       el('a', { class: 'btn btn-line', href: memberUrl(''), target: '_blank', rel: 'noopener', text: '성도 화면에서 확인' })]));
   }
 
+  // 공유 범위 한 칸 아래에 붙는 「공개 범위」 선택지 목록
+  function subOpts(parent, box) {
+    var subs = (OPT.subscope || []).filter(function (x) { return x.parent === parent.code; });
+    var wrap = el('div', { class: 'sub-opts' });
+    subs.forEach(function (o, i) {
+      var move = function (d) {
+        var ids = subs.map(function (x) { return x.id; }), j = i + d;
+        if (j < 0 || j >= ids.length) return;
+        var t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+        call('gd_reorder', { p_kind: 'subscope', p_ids: ids }).then(function (x) { OPT = x; renderOpts(box, 'scope'); }).catch(function (e) { GD.toast(e.message); });
+      };
+      var toggle = function () {
+        saveOpt('subscope', Object.assign({}, o, { active: !o.active })).then(function () { renderOpts(box, 'scope'); GD.toast(o.active ? '성도 화면에서 숨겼습니다' : '다시 보이게 했습니다'); });
+      };
+      var tags = [[o.base === 'closed' ? '비공개' : '공개', o.base === 'closed' ? 'gold' : 'green']];
+      if (!o.active) tags.unshift(['숨김', 'red']);
+      wrap.appendChild(el('div', { class: 'item' + (o.active ? '' : ' off') }, [el('div', { class: 'opt-row' }, [
+        el('div', { style: 'min-width:0' }, [
+          el('div', { class: 'opt-name' }, [el('span', { class: 'ic', text: '└' }), el('span', { class: 't', text: o.label })]),
+          el('div', { class: 'opt-sub' }, [el('div', { class: 'tags' }, tags.map(function (x) { return el('span', { class: 'tag ' + x[1], text: x[0] }); }))])]),
+        el('div', { class: 'opt-tools' }, [
+          el('button', { type: 'button', class: 'btn btn-line', 'aria-label': '위로', text: '▲', disabled: i === 0, onclick: function () { move(-1); } }),
+          el('button', { type: 'button', class: 'btn btn-line', 'aria-label': '아래로', text: '▼', disabled: i === subs.length - 1, onclick: function () { move(1); } }),
+          el('button', { type: 'button', class: 'btn btn-line', text: '수정', onclick: function () { optForm('subscope', o, box, parent); } }),
+          el('button', { type: 'button', class: 'btn ' + (o.active ? 'btn-soft' : 'btn-primary'), text: o.active ? '숨기기' : '보이기', onclick: toggle })])])]));
+    });
+    wrap.appendChild(el('button', { type: 'button', class: 'btn btn-line btn-sm sub-add', text: '＋ 「' + parent.label + '」 공개 범위 추가', onclick: function () { optForm('subscope', null, box, parent); } }));
+    return wrap;
+  }
+
   function saveOpt(sub, d) {
     var req = sub === 'cats'
       ? call('gd_category_save', { p: { id: d.id || '', name: d.name, icon: d.icon, tag: d.tag, grp: d.grp, mode: d.mode, dated: d.dated, active: d.active } })
-      : call('gd_option_save', { p: { id: d.id || '', kind: sub, label: d.label, icon: d.icon, base: d.base, active: d.active } });
+      : call('gd_option_save', { p: { id: d.id || '', kind: sub, label: d.label, icon: d.icon, base: d.base, active: d.active, parent: d.parent || '' } });
     return req.then(function (x) { OPT = x; return x; }).catch(function (e) { GD.toast(e.message); throw e; });
   }
 
-  function optForm(sub, o, box) {
-    var isNew = !o, isCat = sub === 'cats';
-    o = o || (isCat ? { name: '', icon: '', tag: '', grp: '삶', mode: 'care', dated: false, active: true } : { label: '', icon: '', base: sub === 'care' ? 'call' : 'staff', active: true });
+  function optForm(sub, o, box, parentOpt) {
+    var isNew = !o, isCat = sub === 'cats', isSub = sub === 'subscope', back = isSub ? 'scope' : sub;
+    o = o || (isCat ? { name: '', icon: '', tag: '', grp: '삶', mode: 'care', dated: false, active: true } : { label: '', icon: '', base: sub === 'care' ? 'call' : isSub ? 'open' : 'staff', active: true });
     var max = OPT_MAX[sub];
     var icon = el('input', { class: 'input', maxlength: '4', value: o.icon || '', placeholder: '🙏', style: 'text-align:center' });
     var name = el('input', { class: 'input', maxlength: String(max), value: (isCat ? o.name : o.label) || '' });
@@ -708,9 +756,11 @@
       body.appendChild(el('label', { class: 'check' }, [listMode, '개인 연락 없이 중보 목록으로만 (이 분야만 고르면 돌봄 칸이 숨겨집니다)']));
       if (!isNew) body.appendChild(el('p', { class: 'small muted', style: 'margin:-6px 0 12px', text: '이름을 바꾸면 이 분야의 말씀·기도문도 새 이름으로 따라갑니다. 이미 들어온 기도제목에는 예전 이름이 그대로 남습니다.' + (o.special ? ' 이 분야는 우선순위 자동 판단(수술·입원, 상실·애도, 감사)에 쓰이며, 이름을 바꿔도 판단은 그대로 됩니다.' : '') }));
     } else {
-      base = el('select', { class: 'select' }, (sub === 'care' ? CARE_BASE : SCOPE_BASE).map(function (b) { return el('option', { value: b[0], text: b[1], selected: b[0] === o.base }); }));
-      body.appendChild(el('div', { class: 'field' }, [el('label', { class: 'lb', text: '처리 방식' }), base]));
-      body.appendChild(el('p', { class: 'small muted', style: 'margin:-6px 0 12px', text: sub === 'care'
+      base = el('select', { class: 'select' }, (sub === 'care' ? CARE_BASE : isSub ? SUB_BASE : SCOPE_BASE).map(function (b) { return el('option', { value: b[0], text: b[1], selected: b[0] === o.base }); }));
+      body.appendChild(el('div', { class: 'field' }, [el('label', { class: 'lb', text: isSub ? '공개 방식' : '처리 방식' }), base]));
+      body.appendChild(el('p', { class: 'small muted', style: 'margin:-6px 0 12px', text: isSub
+        ? '「' + parentOpt.label + '」을(를) 누른 성도에게 한 번 더 보이는 선택지입니다. 비공개는 일반 중보기도팀원에게 보이지 않고, 담당 목회자·관리자·중보기도 임원만 봅니다. 맨 위 항목이 처음에 골라져 있습니다.'
+        : sub === 'care'
         ? '처리 방식에 따라 우선순위와 첫 연락일이 정해집니다. 「기도만」 방식은 다른 돌봄과 함께 고를 수 없습니다.'
         : '누가 이 기도제목을 볼 수 있는지가 정해집니다. 중보기도팀에는 연락처가 보이지 않습니다.' }));
     }
@@ -722,16 +772,16 @@
     var save = el('button', { type: 'button', class: 'btn btn-primary', text: '저장' });
     var foot = [save];
     if (!isNew) foot.unshift(el('button', { type: 'button', class: 'btn btn-danger', text: '지우기', onclick: function () { delOpt(sub, o, m, box); } }));
-    var m = GD.modal(isNew ? (isCat ? '분야 추가' : '선택지 추가') : (isCat ? '분야 수정' : '선택지 수정'), body, foot);
+    var m = GD.modal(isSub ? (isNew ? '공개 범위 추가' : '공개 범위 수정') : isNew ? (isCat ? '분야 추가' : '선택지 추가') : (isCat ? '분야 수정' : '선택지 수정'), body, foot);
     paint();
     save.addEventListener('click', function () {
       if (!name.value.trim()) return GD.toast('이름을 입력해 주세요');
       var d = isCat
         ? { id: o.id, name: name.value.trim(), icon: icon.value.trim(), tag: tag.value.trim(), grp: grp.value, mode: listMode.checked ? 'list' : 'care', dated: dated.checked, active: act.checked }
-        : { id: o.id, label: name.value.trim(), icon: icon.value.trim(), base: base.value, active: act.checked };
+        : { id: o.id, label: name.value.trim(), icon: icon.value.trim(), base: base.value, active: act.checked, parent: isSub ? parentOpt.code : '' };
       if (sub === 'scope' && !act.checked && OPT.scope.filter(function (x) { return x.active && x.id !== o.id; }).length === 0) return GD.toast('공유 범위는 하나 이상 남겨 주세요');
       GD.busy(save, true);
-      saveOpt(sub, d).then(function () { m.close(); renderOpts(box, sub); GD.toast('저장했습니다'); }).catch(function () { GD.busy(save, false); });
+      saveOpt(sub, d).then(function () { m.close(); renderOpts(box, back); GD.toast('저장했습니다'); }).catch(function () { GD.busy(save, false); });
     });
   }
 
@@ -740,7 +790,7 @@
     var mm = GD.modal('「' + nm + '」을(를) 지울까요?', el('p', { text: '이미 이 선택지로 들어온 기도제목이 있으면 지울 수 없습니다. 그럴 때는 「숨기기」를 쓰면 성도 화면에서만 보이지 않고 기록은 그대로 남습니다.' }), [
       el('button', { type: 'button', class: 'btn btn-line', text: '취소', onclick: function () { mm.close(); } }),
       el('button', { type: 'button', class: 'btn btn-danger', text: '지우기', onclick: function () {
-        call(sub === 'cats' ? 'gd_category_delete' : 'gd_option_delete', { p_id: o.id }).then(function (x) { OPT = x; mm.close(); parent.close(); renderOpts(box, sub); GD.toast('지웠습니다'); })
+        call(sub === 'cats' ? 'gd_category_delete' : 'gd_option_delete', { p_id: o.id }).then(function (x) { OPT = x; mm.close(); parent.close(); renderOpts(box, sub === 'subscope' ? 'scope' : sub); GD.toast('지웠습니다'); })
           .catch(function (e) { GD.toast(e.message, 4000); });
       } })]);
   }
