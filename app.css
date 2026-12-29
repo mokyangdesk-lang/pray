@@ -288,3 +288,5 @@ a { color: var(--primary); }
 .sub-opts { display: grid; gap: var(--gap); margin: 0 0 0 20px; }
 .sub-opts .item { background: #faf8f3; }
 .sub-opts .sub-add { justify-self: start; padding: 0 14px; }
+.sub-scope.flat { margin-top: 0; padding: 0; background: none; border-radius: 0; }
+.sub-scope.flat .lb { font-size: 14px; margin-bottom: 6px; }

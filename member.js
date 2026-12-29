@@ -95,7 +95,11 @@
     OPTS.scope.forEach(function (o) {
       scopeBox.appendChild(el('button', { type: 'button', class: 'choice', 'data-v': o.code, 'aria-pressed': 'false' }, [o.icon ? el('span', { class: 'ic', text: o.icon }) : null, o.label]));
     });
-    $('#scopeField').hidden = OPTS.scope.length < 2 && !(OPTS.subscope || []).length;   // 고를 것이 없으면 숨김
+    // 공유 범위 칸이 하나뿐이면 그 줄은 숨기고, 그 칸의 「공개 범위」만 바로 보여 줍니다
+    var oneScope = OPTS.scope.length < 2;
+    $('#scope').hidden = oneScope; $('#scopeLb').hidden = oneScope;
+    $('#subscopeWrap').classList.toggle('flat', oneScope);
+    $('#subscopeLb').textContent = oneScope ? '기도제목 공개 범위' : '공개 범위';
     resetChoices();
 
     // 분야 (묶음별, 같은 크기 버튼)
@@ -140,6 +144,7 @@
       box.appendChild(el('button', { type: 'button', class: 'choice', 'data-v': o.code, 'aria-pressed': o.code === state.subscope ? 'true' : 'false' }, [o.icon ? el('span', { class: 'ic', text: o.icon }) : null, o.label]));
     });
     $('#subscopeWrap').hidden = subs.length < 2;
+    $('#scopeField').hidden = OPTS.scope.length < 2 && subs.length < 2;   // 고를 것이 없으면 통째로 숨김
     if (GD.fit) GD.fit(box);
   }
 
