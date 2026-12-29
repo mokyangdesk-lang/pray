@@ -580,15 +580,88 @@
             } })])])])]));
     });
     p.appendChild(list);
-    p.appendChild(el('div', { class: 'section-title', text: '교구 관리' }));
-    var tb = el('table', { class: 'table' }, [el('thead', {}, [el('tr', {}, ['교구', '링크 코드', '청소년', '사용', ''].map(function (h) { return el('th', { text: h }); }))])]);
-    var body = el('tbody');
-    (me.all_parishes || []).forEach(function (pa) {
-      body.appendChild(el('tr', {}, [el('td', { text: pa.name }), el('td', { text: pa.code }), el('td', { text: pa.youth ? '예' : '' }), el('td', { text: pa.active ? '사용' : '중지' }),
-        el('td', { class: 'num' }, [el('button', { type: 'button', class: 'icon-btn', text: '수정', onclick: function () { parishForm(pa); } })])]));
+    p.appendChild(el('div', { class: 'section-title', text: '교구 관리 (성도 화면 「소속 교구」 목록)' }));
+    var pl = me.all_parishes || [];
+    var move = function (i, d) {
+      var ids = pl.map(function (x) { return x.id; }), j = i + d;
+      if (j < 0 || j >= ids.length) return;
+      var t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+      call('gd_parish_reorder', { p_ids: ids }).then(function (x) { me = x; linksView(); }).catch(function (e) { GD.toast(e.message); });
+    };
+    var list2 = el('div', { class: 'list' });
+    pl.forEach(function (pa, i) {
+      var tags = [[pa.code, '']];
+      if (pa.youth) tags.push(['청소년', 'gold']);
+      if (!pa.active) tags.unshift(['사용 중지', 'red']);
+      list2.appendChild(el('div', { class: 'item' + (pa.active ? '' : ' off') }, [el('div', { class: 'opt-row' }, [
+        el('div', { style: 'min-width:0' }, [
+          el('div', { class: 'opt-name' }, [el('span', { class: 't', text: pa.name })]),
+          el('div', { class: 'opt-sub' }, [el('div', { class: 'tags' }, tags.map(function (x) { return el('span', { class: 'tag ' + x[1], text: x[0] }); }))])]),
+        el('div', { class: 'opt-tools' }, [
+          el('button', { type: 'button', class: 'btn btn-line', 'aria-label': '위로', text: '▲', disabled: i === 0, onclick: function () { move(i, -1); } }),
+          el('button', { type: 'button', class: 'btn btn-line', 'aria-label': '아래로', text: '▼', disabled: i === pl.length - 1, onclick: function () { move(i, 1); } }),
+          el('button', { type: 'button', class: 'btn btn-line', text: '수정', onclick: function () { parishForm(pa); } }),
+          el('button', { type: 'button', class: 'btn btn-soft', text: '지우기', onclick: function () { parishDelete(pa); } })])])]));
     });
-    tb.appendChild(body); p.appendChild(tb);
+    p.appendChild(list2);
     p.appendChild(el('button', { type: 'button', class: 'btn btn-line', style: 'margin-top:8px', text: '＋ 교구·부서 추가', onclick: function () { parishForm(null); } }));
+    var exBox = el('div'); p.appendChild(exBox); extrasPanel(exBox);
+  }
+
+  function parishDelete(pa) {
+    var mm = GD.modal('「' + pa.name + '」을(를) 지울까요?', el('p', { text: '이 교구로 들어온 기도제목이나 맡은 사역자가 있으면 지울 수 없습니다. 그럴 때는 「수정」에서 「사용」을 끄면 성도 화면 목록에서만 빠지고 기록은 그대로 남습니다.' }), [
+      el('button', { type: 'button', class: 'btn btn-line', text: '취소', onclick: function () { mm.close(); } }),
+      el('button', { type: 'button', class: 'btn btn-danger', text: '지우기', onclick: function () {
+        call('gd_parish_delete', { p_id: pa.id }).then(function (x) { me = x; mm.close(); linksView(); GD.toast('지웠습니다'); }).catch(function (e) { GD.toast(e.message, 5000); });
+      } })]);
+  }
+
+  // 목록 맨 아래 선택지 (처음 오셨어요 · 다른 교회 · 잘 모르겠어요) — 배정 대기로 들어옴
+  function extrasPanel(box) {
+    box.innerHTML = '';
+    box.appendChild(el('div', { class: 'section-title', text: '목록 맨 아래 선택지' }));
+    box.appendChild(el('p', { class: 'small muted', style: 'margin:-4px 0 10px', text: '교구 목록 아래에 붙는 선택지입니다. 이걸 고른 기도제목은 「배정 대기」로 들어오고, 관리자가 교구를 정해 줍니다. 짧은 이름은 관리자 화면에 「배정 대기 · 새가족」처럼 보입니다.' }));
+    var list = el('div', { class: 'list' }); box.appendChild(list);
+    list.innerHTML = GD.skel(2);
+    call('gd_parish_extras').then(function (ex) {
+      var rows = (ex || []).slice();
+      var save = function (next, msg) {
+        return call('gd_parish_extras_save', { p: next }).then(function () { extrasPanel(box); if (msg) GD.toast(msg); }).catch(function (e) { GD.toast(e.message); throw e; });
+      };
+      list.innerHTML = '';
+      rows.forEach(function (o, i) {
+        var mv = function (d) { var j = i + d; if (j < 0 || j >= rows.length) return; var n = rows.slice(); var t = n[i]; n[i] = n[j]; n[j] = t; save(n); };
+        list.appendChild(el('div', { class: 'item' }, [el('div', { class: 'opt-row' }, [
+          el('div', { style: 'min-width:0' }, [
+            el('div', { class: 'opt-name' }, [el('span', { class: 't', text: o.label })]),
+            el('div', { class: 'opt-sub' }, [el('div', { class: 'tags' }, [el('span', { class: 'tag green', text: '배정 대기 · ' + o.short })])])]),
+          el('div', { class: 'opt-tools' }, [
+            el('button', { type: 'button', class: 'btn btn-line', 'aria-label': '위로', text: '▲', disabled: i === 0, onclick: function () { mv(-1); } }),
+            el('button', { type: 'button', class: 'btn btn-line', 'aria-label': '아래로', text: '▼', disabled: i === rows.length - 1, onclick: function () { mv(1); } }),
+            el('button', { type: 'button', class: 'btn btn-line', text: '수정', onclick: function () { extraForm(rows, i, save); } }),
+            el('button', { type: 'button', class: 'btn btn-soft', text: '지우기', onclick: function () { var n = rows.slice(); n.splice(i, 1); save(n, '지웠습니다'); } })])])]));
+      });
+      if (!rows.length) list.appendChild(el('div', { class: 'empty', text: '아래 선택지가 없습니다. 성도 화면에는 교구만 보입니다.' }));
+      box.appendChild(el('button', { type: 'button', class: 'btn btn-line', style: 'margin-top:8px', text: '＋ 아래 선택지 추가', disabled: rows.length >= 8, onclick: function () { extraForm(rows, -1, save); } }));
+    }).catch(function () {
+      list.innerHTML = ''; list.appendChild(el('div', { class: 'note warn' }, [el('div', { html: '<b>데이터베이스 업데이트가 필요합니다</b>Supabase SQL Editor에서 7_parish.sql 을 한 번 실행해 주세요.' })]));
+    });
+  }
+  function extraForm(rows, i, save) {
+    var o = i >= 0 ? rows[i] : { label: '', short: '' };
+    var lb = el('input', { class: 'input', maxlength: '20', value: o.label, placeholder: '예) 처음 오셨어요 (새가족)' });
+    var sh = el('input', { class: 'input', maxlength: '12', value: o.short, placeholder: '예) 새가족 (비우면 보이는 이름)' });
+    var btn = el('button', { type: 'button', class: 'btn btn-primary', text: '저장' });
+    var m = GD.modal(i >= 0 ? '아래 선택지 수정' : '아래 선택지 추가', el('div', {}, [
+      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '보이는 이름 (성도 화면)' }), lb]),
+      el('div', { class: 'field' }, [el('label', { class: 'lb', text: '짧은 이름 (관리자 화면)' }), sh])]), [btn]);
+    btn.addEventListener('click', function () {
+      if (!lb.value.trim()) return GD.toast('보이는 이름을 입력해 주세요');
+      var n = rows.slice(), v = { label: lb.value.trim(), short: sh.value.trim() || lb.value.trim() };
+      if (i >= 0) n[i] = v; else n.push(v);
+      GD.busy(btn, true);
+      save(n, '저장했습니다').then(function () { m.close(); }).catch(function () { GD.busy(btn, false); });
+    });
   }
   function parishForm(pa) {
     pa = pa || { name: '', code: '', youth: false, active: true };

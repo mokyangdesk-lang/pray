@@ -70,7 +70,10 @@
     var sel = $('#parish'); sel.innerHTML = '';
     sel.appendChild(el('option', { value: '', text: '선택해 주세요' }));
     (CFGD.parishes || []).forEach(function (p) { sel.appendChild(el('option', { value: p.code, text: p.name })); });
-    [['@새가족', '처음 오셨어요 (새가족)'], ['@타교회', '다른 교회 성도예요'], ['@모름', '잘 모르겠어요']].forEach(function (o) { sel.appendChild(el('option', { value: o[0], text: o[1] })); });
+    // 목록 맨 아래 선택지 (관리자가 정함 · 배정 대기로 들어감)
+    var extras = Array.isArray(CFGD.parish_extras) ? CFGD.parish_extras
+      : [{ label: '처음 오셨어요 (새가족)', short: '새가족' }, { label: '다른 교회 성도예요', short: '타교회' }, { label: '잘 모르겠어요', short: '모름' }];
+    extras.forEach(function (o) { sel.appendChild(el('option', { value: '@' + (o.short || o.label), text: o.label })); });
     sel.addEventListener('change', syncParish);
     var lp = params.get('p') && parishByCode(params.get('p'));
     if (lp) {
